@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { LoaderCircle } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { adminApi } from "@/lib/admin-api";
 import { Button } from "@/components/ui/button";
@@ -76,8 +77,15 @@ export default function LoginPage() {
 
         {error ? <p className="text-sm text-red-600">{error}</p> : null}
 
-        <Button type="submit" className="w-full" disabled={loading}>
-          {loading ? "Signing in…" : "Sign in"}
+        <Button type="submit" className="w-full" disabled={loading} aria-busy={loading}>
+          {loading ? (
+            <>
+              <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+              Signing in…
+            </>
+          ) : (
+            "Sign in"
+          )}
         </Button>
       </form>
     </div>
