@@ -163,12 +163,13 @@ pnpm build
 
 After build, standalone artifacts are in `.next/standalone`. Static assets are copied as part of the deployment process (see [Deployment](#deployment-to-smarteraspnet)).
 
-Verify locally:
+Verify locally (production mode):
 
 ```bash
-pnpm build
-pnpm start
+pnpm build && pnpm start
 ```
+
+Open http://localhost:3000. For UI work, prefer `pnpm dev` (no build step).
 
 ## Deployment to SmarterASP.NET
 
