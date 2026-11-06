@@ -4,9 +4,9 @@ Feedback Hub is a Next.js application for collecting mobile app feedback, managi
 
 ## Prerequisites
 
-- **Node.js** — current LTS (20.x or newer)
+- **Node.js** — use 22.x to match the checked-in workflows
 - **pnpm** — `pnpm@11` (see `packageManager` in `package.json`)
-- **PostgreSQL** — 14+ recommended
+- **PostgreSQL** — 15+ (Docker Compose uses 15; the integration workflow uses 16)
 
 ## Local setup
 
@@ -22,6 +22,8 @@ pnpm install
 cp .env.example .env
 ```
 
+For the optional local database, run `docker compose up -d postgres` first. Compose starts PostgreSQL only, not the application. Its credentials are local development defaults.
+
 Edit `.env` with your local values (see [Environment variables](#environment-variables) below). Set `DATABASE_URL` to your PostgreSQL instance.
 
 3. Ensure the database exists and run migrations:
@@ -30,7 +32,7 @@ Edit `.env` with your local values (see [Environment variables](#environment-var
 pnpm db:migrate
 ```
 
-4. Bootstrap the first superadmin (only when no admin users exist):
+4. Bootstrap the first superadmin (creates the configured email if it does not already exist):
 
 ```bash
 pnpm bootstrap:superadmin
@@ -46,15 +48,15 @@ Open [http://localhost:3000](http://localhost:3000). Sign in with `SUPERADMIN_EM
 
 ## Environment variables
 
-### Required
+### Application settings
 
 | Variable | Description |
 |----------|-------------|
-| `NODE_ENV` | `development`, `test`, or `production` |
+| `NODE_ENV` | `development`, `test`, or `production`; defaults to `development` |
 | `DATABASE_URL` | PostgreSQL connection string, e.g. `postgresql://postgres:postgres@localhost:5432/feedbackhub` |
 | `APP_BASE_URL` | Public base URL of the app, e.g. `http://localhost:3000` |
 | `AUTH_SECRET` | Secret for Better Auth sessions; at least 32 random characters |
-| `LOG_LEVEL` | `fatal`, `error`, `warn`, `info`, `debug`, or `trace` |
+| `LOG_LEVEL` | `fatal`, `error`, `warn`, `info`, `debug`, or `trace`; defaults to `info` |
 
 ### Bootstrap (required for `bootstrap:superadmin`)
 
@@ -68,13 +70,16 @@ Open [http://localhost:3000](http://localhost:3000). Sign in with `SUPERADMIN_EM
 | Variable | Description |
 |----------|-------------|
 | `TRUST_PROXY` | Set to `true` when behind a reverse proxy (required on SmarterASP.NET) |
-| `SMTP_HOST` | SMTP server for optional email delivery |
+| `COOKIE_SECURE` | Set to `true` when serving HTTPS; defaults to `false` independently of `NODE_ENV` |
+| `AUTH_TRUSTED_ORIGINS` | Additional trusted admin auth origins, comma-separated; base URL and its alternate www origin are included automatically (except localhost) |
+| `CORS_ALLOWED_ORIGINS` | Parsed but currently unused by client API CORS; does not enforce an allowlist |
+| `SMTP_HOST` | Reserved SMTP setting; outbound email delivery is not currently implemented |
 | `SMTP_PORT` | SMTP port |
 | `SMTP_USER` | SMTP username |
 | `SMTP_PASSWORD` | SMTP password |
 | `SMTP_FROM` | From address for outbound email |
 
-All variables are validated at startup. Missing or invalid required values cause the application to fail with a clear error.
+Application environment validation runs when `getEnv()` is first used. `DATABASE_URL`, `APP_BASE_URL`, and `AUTH_SECRET` must be supplied; `NODE_ENV` and `LOG_LEVEL` have defaults. CLI scripts read their own required variables. SMTP settings are accepted but no mail delivery is wired up.
 
 See `.env.example` for a template. Never commit real secrets.
 
@@ -103,9 +108,9 @@ pnpm db:studio
 
 ## Bootstrap superadmin
 
-The bootstrap script creates a single superadmin when no `superadmin` or `admin` users exist. It is idempotent:
+The bootstrap script creates a superadmin for `SUPERADMIN_EMAIL`. It is idempotent for that email:
 
-- Skips if any admin user already exists
+- Creates the configured email even when other admin users already exist
 - Skips if a user with `SUPERADMIN_EMAIL` already exists
 - Never overwrites an existing password
 
@@ -128,7 +133,7 @@ Run once after migrations on a fresh installation, or after a controlled recover
 | `pnpm test:watch` | Unit tests in watch mode |
 | `pnpm test:integration` | Integration tests |
 | `pnpm test:e2e` | Playwright end-to-end tests |
-| `pnpm ci` | Full CI pipeline: typecheck, lint, test, build |
+| `pnpm ci` | Typecheck, lint, unit tests, core integration tests, build (integration tests skip without test DB configuration) |
 | `pnpm db:migrate` | Run database migrations |
 | `pnpm db:generate` | Generate Drizzle migrations |
 | `pnpm bootstrap:superadmin` | Create initial superadmin |
@@ -144,8 +149,10 @@ pnpm test
 **Integration tests** — database-backed API flows:
 
 ```bash
-pnpm test:integration
+TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/feedback_test pnpm test:integration
 ```
+
+Create a separate test database first. Read [tests/PROTECTED_TESTS.md](tests/PROTECTED_TESTS.md) for database safety rules; integration tests skip without `TEST_DATABASE_URL`.
 
 **End-to-end tests** — browser tests via Playwright:
 
@@ -161,7 +168,7 @@ Production builds use Next.js **standalone** output for deployment to Node.js ho
 pnpm build
 ```
 
-After build, standalone artifacts are in `.next/standalone`. Static assets are copied as part of the deployment process (see [Deployment](#deployment-to-smarteraspnet)).
+After build, standalone artifacts are in `.next/standalone`. The `postbuild` script automatically copies static assets and `public` into the standalone output (see [Deployment](#deployment-to-smarteraspnet)).
 
 Verify locally (production mode):
 
@@ -174,6 +181,8 @@ Open http://localhost:3000. For UI work, prefer `pnpm dev` (no build step).
 ## Deployment to SmarterASP.NET
 
 Feedback Hub targets SmarterASP.NET Node.js hosting with their PostgreSQL service.
+
+For the checked-in full and lite FTP workflows, required secret **names**, and bundle commands, see [docs/deployment.md](docs/deployment.md). Keep actual hosting values in private configuration.
 
 ### 1. Prepare the database
 
@@ -194,9 +203,10 @@ SUPERADMIN_EMAIL=<your email>
 SUPERADMIN_INITIAL_PASSWORD=<temporary password>
 LOG_LEVEL=info
 TRUST_PROXY=true
+COOKIE_SECURE=true
 ```
 
-Configure optional SMTP variables if email is needed.
+SMTP delivery is not currently implemented.
 
 ### 3. Build and deploy
 
@@ -221,6 +231,8 @@ node server.js
 Use the port provided by the host environment variable; do not hardcode a production port.
 
 ### 4. Post-deploy steps
+
+The runtime bundle does not include the repository maintenance scripts. Run these commands from a separate trusted checkout with dependencies installed and the intended database configured; the FTP workflows do not run them.
 
 1. Run migrations as a controlled deployment step:
 
@@ -249,6 +261,10 @@ Configure scheduled PostgreSQL backups and verify one restore (see `docs/runbook
 
 | Document | Description |
 |----------|-------------|
+| [AGENTS.md](AGENTS.md) | AI instructions and protected boundaries |
+| [docs/architecture.md](docs/architecture.md) | Code map, request flow, and source-of-truth references |
+| [docs/deployment.md](docs/deployment.md) | Full/lite bundles and manual workflows |
+| [docs/CLIENT_APIS.md](docs/CLIENT_APIS.md) | Protected client API boundaries |
 | [docs/openapi.yaml](docs/openapi.yaml) | OpenAPI 3.1 for mobile `/api/v1` endpoints |
 | [docs/mobile-integration-guide.md](docs/mobile-integration-guide.md) | Mobile client integration guide |
 | [docs/database-schema.md](docs/database-schema.md) | Database tables and relationships |

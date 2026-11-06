@@ -13,6 +13,8 @@ erDiagram
     user ||--o{ messages : sends_as_admin
     user ||--o{ audit_logs : acts
 
+    user ||--o{ app_members : belongs_to
+    apps ||--o{ app_members : grants_access
     apps ||--o{ installations : has
     apps ||--o{ questions : has
     apps ||--o{ answers : has
@@ -78,10 +80,19 @@ erDiagram
         timestamptz updated_at
     }
 
+    app_members {
+        uuid app_id PK,FK
+        text user_id PK,FK
+        varchar app_role
+        text created_by FK
+        timestamptz created_at
+    }
+
     installations {
         uuid id PK
         uuid app_id FK
         varchar user_guid
+        varchar contact_email
         varchar token_hash UK
         varchar platform
         varchar app_version
@@ -207,6 +218,20 @@ One row per mobile application integrated with Feedback Hub.
 | `status` | varchar(20) | `active` or `inactive` |
 | `created_by` | text | FK → `user.id` |
 | `created_at`, `updated_at` | timestamptz | Audit timestamps |
+
+### `app_members`
+
+Per-app access for administrator accounts. Global superadmins bypass membership checks.
+
+| Column | Type | Description |
+|--------|------|-------------|
+| `app_id` | uuid | FK → `apps.id`, cascade delete |
+| `user_id` | text | FK → `user.id`, cascade delete |
+| `app_role` | varchar(20) | `admin` or `viewer` |
+| `created_by` | text | Optional FK → `user.id` |
+| `created_at` | timestamptz | Creation time |
+
+Composite primary key: `(app_id, user_id)`. Index: `user_id`. See [roles-permissions.md](roles-permissions.md).
 
 ### `installations`
 

@@ -1,0 +1,48 @@
+# Architecture and code map
+
+Feedback Hub is one Next.js App Router application. It serves an administrator dashboard and a separate bearer-token API for mobile and website clients. PostgreSQL stores application data and administrator sessions. Clients poll for questions and replies; there are no background workers or WebSockets.
+
+## Request flow
+
+```text
+Admin UI → /api/admin/* → session + global/app authorization → services → repositories → PostgreSQL
+Client   → /api/v1/*    → installation authentication       → services → repositories → PostgreSQL
+Login    → /api/auth/*  → Better Auth + Drizzle adapter     → PostgreSQL
+```
+
+Routes parse and validate requests and delegate business logic to services. Services enforce business rules and app access, coordinate writes, and record audit actions. Repositories implement database queries. Shared service changes can affect both client and admin callers; inspect callers before editing.
+
+## Source map
+
+| Area | Location |
+|------|----------|
+| Auth pages / dashboard | `src/app/(auth)`, `src/app/(dashboard)` |
+| UI components / admin HTTP helpers | `src/components`, `src/lib/admin-api.ts` |
+| API routes | `src/app/api/admin`, `src/app/api/v1`, `src/app/api/auth` |
+| Request/error/response helpers | `src/server/api` |
+| Admin sessions / app authorization | `src/server/auth/session.ts`, `permissions.ts`, `app-access.ts` |
+| Client token authentication | `src/server/auth/installation.ts` |
+| Validation | `src/server/validation` |
+| Business logic / queries | `src/server/services`, `src/server/repositories` |
+| Schema / migration history | `src/server/db/schema.ts`, `drizzle` |
+| Shared API types / limits | `src/shared/contracts/api.ts`, `src/shared/constants` |
+| Environment parsing | `src/server/env.ts` |
+| Request middleware / CORS | `src/middleware.ts`, `src/server/api/cors.ts` |
+| Logging / rate limiting | `src/server/logging`, `src/server/security` |
+| Maintenance / deployment scripts | `scripts` |
+
+## Important behavior
+
+- Global roles and per-app membership are distinct; see [roles-permissions.md](roles-permissions.md).
+- Client keys are plaintext in the database. Installation bearer tokens are hashed; re-registration rotates them.
+- Answers can reference a remote question or an app-defined external key, and create a linked conversation.
+- Sync uses message sequence cursors and batches of up to 100 replies. Questions are filtered by eligibility, schedule, and previous answers.
+- Rate limits are process-local fixed windows, keyed by endpoint and IP or installation; they reset on process restart and are not shared across replicas.
+- Operational logging uses a custom JSON logger; business/security actions go to `audit_logs`.
+- SMTP variables are reserved; email delivery is not implemented.
+
+## Documentation precedence
+
+Start with [AGENTS.md](../AGENTS.md) for editing boundaries, then [README.md](../README.md) for setup. Read task-specific guides and compare them with current code and tests. The original development plan is historical; [DECISIONS.md](../DECISIONS.md) records implementation choices. Report discrepancies rather than changing behavior merely to match old prose.
+
+The client API source map and protection rules are in [CLIENT_APIS.md](CLIENT_APIS.md). Integration database safety and protected coverage are in [tests/PROTECTED_TESTS.md](../tests/PROTECTED_TESTS.md).

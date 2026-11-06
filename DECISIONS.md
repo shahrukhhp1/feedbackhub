@@ -1,5 +1,7 @@
 # Implementation decisions
 
+Current implementation notes; the original development plan is historical. Verify behavior against the referenced code when making changes.
+
 This document records implementation choices made where the development plan left room for interpretation or where practical constraints shaped the design.
 
 ## Deployment and runtime
@@ -8,7 +10,7 @@ This document records implementation choices made where the development plan lef
 |----------|-----------|
 | **Next.js `output: 'standalone'`** | SmarterASP.NET Node.js hosting runs a self-contained Node process. Standalone output bundles dependencies and avoids requiring the full monorepo at runtime. |
 | **No hardcoded production port** | The host provides the listen port via environment variables. The standalone server respects `PORT` when set. |
-| **`CORS_ALLOWED_ORIGINS` for `/api/v1`** | Comma-separated website origins for browser embeds; preflight handled in middleware. |
+| **`CORS_ALLOWED_ORIGINS` for `/api/v1`** | Parsed environment setting, currently unused by CORS enforcement. Client API CORS reflects the supplied Origin; preflight is handled in middleware (`src/server/api/cors.ts`). |
 | **`TRUST_PROXY=true` behind reverse proxy** | Your server config; required for correct client IP when proxied. |
 | **`COOKIE_SECURE=true` when serving HTTPS** | Your server config; not tied to `NODE_ENV`. Dev and prod behave the same unless you set this. |
 
@@ -16,7 +18,7 @@ This document records implementation choices made where the development plan lef
 
 | Decision | Rationale |
 |----------|-----------|
-| **No Redis** | Rate limiting, caching, and session storage use in-process memory. PostgreSQL remains the source of truth. Sufficient for initial scale on shared hosting. |
+| **No Redis** | Rate limiting uses in-process memory. Admin sessions are stored in PostgreSQL via the Better Auth Drizzle adapter. Sufficient for initial scale on shared hosting. |
 | **No message queues or background workers** | All work is synchronous in the request path. No Kafka, Bull, or similar. |
 | **No WebSockets or push notifications** | Mobile clients poll via `/api/v1/sync`. APNs/FCM are explicit non-goals. |
 | **No native mobile SDK** | HTTP API documented in OpenAPI and the mobile integration guide is the integration surface. |
@@ -25,11 +27,11 @@ This document records implementation choices made where the development plan lef
 
 | Decision | Rationale |
 |----------|-----------|
-| **In-memory rate limiter** | Per-IP (120 req/min) and per-installation (60 req/min) sliding windows. No shared store needed at current scale; resets on process restart. |
-| **SHA-256 token hashing** | Client keys and installation tokens stored as SHA-256 hex hashes only. Raw values shown once at creation/registration. |
+| **In-memory rate limiter** | Per-IP (120 req/min) and per-installation (60 req/min) fixed windows, keyed by endpoint as well as identity. No shared store needed at current scale; resets on process restart. |
+| **SHA-256 token hashing** | Installation tokens are stored as SHA-256 hex hashes; raw tokens are returned at registration. Client keys are stored as plaintext (see next row). |
 | **Plaintext client keys** | Stored in DB and shown in admin UI for easy mobile integration; compared with constant-time equality. Installation tokens remain hashed. |
 | **Constant-time comparison** | `timingSafeEqual` when verifying client keys and token hashes. |
-| **No browser-wide CORS for mobile API** | Mobile bearer-token endpoints are not designed for browser cross-origin access. |
+| **Browser client API access** | `/api/v1/*` supports cross-origin bearer-token requests; current CORS code reflects request origins. |
 | **Request ID on every response** | `x-request-id` header on success and error responses for correlation. |
 
 ## Observability
@@ -43,7 +45,7 @@ This document records implementation choices made where the development plan lef
 | Decision | Rationale |
 |----------|-----------|
 | **Better Auth for admin sessions** | Cookie-based sessions with Drizzle adapter; extends `user` table with `role`, `mustChangePassword`, `disabledAt`. |
-| **Installation tokens do not expire by TTL** | Tokens remain valid until revoked, re-registration rotates them, or the app client key is rotated (old registrations must re-register with new key). No time-based expiration field. |
+| **Installation tokens do not expire by TTL** | Tokens remain valid until revoked or rotated by re-registration. App key rotation affects registration, not existing installation tokens. Inactive apps reject authenticated access. No time-based expiration field. |
 | **Re-registration rotates token** | Same `(appId, userGuid)` pair receives a new token and clears `revokedAt`. Previous token becomes invalid immediately. |
 | **No public admin signup** | Users created only by superadmin via team management or bootstrap script. |
 
@@ -80,15 +82,12 @@ This document records implementation choices made where the development plan lef
 | Decision | Rationale |
 |----------|-----------|
 | **Minimalist admin UI** | Neutral palette, system fonts, tables for lists, drawers for detail — per development plan visual direction. |
-| **Server-side permission checks** | `canManage*` helpers in `permissions.ts`; UI hiding is not authorization. |
-| **Viewer role** | Read-only access to apps, questions, inbox, and answers per plan. Mutation endpoints require `admin` or `superadmin` via `canManage*` checks. |
+| **Server-side permission checks** | Global helpers in `permissions.ts` and app membership helpers in `app-access.ts`; UI hiding is not authorization. |
+| **App membership** | Non-superadmins need app membership. App resource permissions use `appRole` (`admin` or `viewer`), independently of global role; global role controls app creation and system-wide operations. See `docs/roles-permissions.md`. |
 
-## Observability
+## Audit logging
 
-| Decision | Rationale |
-|----------|-----------|
-| **Structured logging with Pino** | Request ID, route, method, status, duration; no passwords, tokens, or message bodies in logs. |
-| **Separate audit log** | Business/security actions in `audit_logs`; operational logs via Pino. |
+Business/security actions are recorded in `audit_logs`. Operational logs use the custom structured JSON logger in `src/server/logging/logger.ts`; Pino is not installed.
 
 ## Testing
 

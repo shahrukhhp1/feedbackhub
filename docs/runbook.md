@@ -76,12 +76,12 @@ For accidental deletion of specific rows, restore to a temporary database from b
 
 When a client key may be compromised or as part of a regular rotation policy:
 
-1. Sign in as **admin** or **superadmin**.
+1. Sign in as a global **superadmin** or an **app admin** for the target app.
 2. Open **Apps** → select the app → **Rotate client key**.
-3. Copy the new raw client key immediately — it is shown only once.
+3. Copy the new client key. Client keys are stored as plaintext and available in the admin UI.
 4. Update the mobile app release or remote config with the new key.
 5. Existing installation tokens remain valid until re-registration or revocation.
-6. After all clients use the new key, old registrations with the previous key will fail with `401 Unauthorized`.
+6. Immediately after rotation, registration requests with the previous key fail with `401 Unauthorized`.
 
 **API:** `POST /api/admin/apps/{appId}/rotate-key`
 
@@ -108,7 +108,7 @@ No admin action required unless the installation should be blocked entirely (see
 
 Revoke a compromised or abusive installation:
 
-1. Sign in as **admin** or **superadmin**.
+1. Sign in as a global **superadmin** or an **app admin** for the target app.
 2. Open **Apps** → select the app → **Installations**.
 3. Select the installation → **Revoke**.
 
@@ -141,7 +141,7 @@ FROM "user"
 WHERE role IN ('superadmin', 'admin') AND disabled_at IS NULL;
 ```
 
-3. If no usable admin exists, run bootstrap (idempotent — only creates when no admins exist):
+3. If no usable admin exists, use `pnpm reset-superadmin-password` for an existing enabled admin account, or run bootstrap for a new recovery email (creates that email even when other admins exist):
 
 ```bash
 # Set SUPERADMIN_EMAIL and SUPERADMIN_INITIAL_PASSWORD in environment

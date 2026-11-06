@@ -1,73 +1,49 @@
 # Roles and permissions
 
-Feedback Hub has three administrator roles. Mobile installations are not role-based; they authenticate with per-installation bearer tokens scoped to a single app.
+Authorization has two layers: a global user role and a per-app membership role. Server checks enforce access; UI visibility does not grant permission.
 
-Authorization is enforced on the server for every admin API route. UI visibility does not grant access.
-
-## Role summary
-
-| Role | Description |
-|------|-------------|
-| **superadmin** | Full access including team management, audit log, and all admin operations |
-| **admin** | Manage apps, questions, inbox, and answers; cannot manage team or view audit log |
-| **viewer** | Read-only access to apps, questions, inbox, and answers |
-
-## Permission matrix
+## Global roles
 
 | Capability | superadmin | admin | viewer |
 |------------|:----------:|:-----:|:------:|
-| View dashboard | ✓ | ✓ | ✓ |
-| View apps and installations | ✓ | ✓ | ✓ |
-| Create / update apps | ✓ | ✓ | ✗ |
-| Rotate app client key | ✓ | ✓ | ✗ |
-| Revoke installation | ✓ | ✓ | ✗ |
-| View questions | ✓ | ✓ | ✓ |
-| Create / update / activate / pause / archive / duplicate questions | ✓ | ✓ | ✗ |
-| View inbox and conversations | ✓ | ✓ | ✓ |
-| Reply, close, reopen conversations | ✓ | ✓ | ✗ |
-| View answers | ✓ | ✓ | ✓ |
-| Export answers (CSV) | ✓ | ✓ | ✓ |
-| View team | ✓ | ✗ | ✗ |
-| Create / disable / enable team users | ✓ | ✗ | ✗ |
-| Change user roles | ✓ | ✗ | ✗ |
-| Reset passwords / revoke sessions | ✓ | ✗ | ✗ |
-| View audit log | ✓ | ✗ | ✗ |
-| View settings / system status | ✓ | ✓ | ✓ |
+| Access every app without membership | Yes | No | No |
+| Create an app | Yes | Yes | No |
+| Manage team accounts and global roles | Yes | No | No |
+| View audit logs | Yes | No | No |
+| Access app resources | All apps | Membership required | Membership required |
 
-## Server-side enforcement
+Global roles are stored in `user.role`. Global helpers live in `src/server/auth/permissions.ts`. Creating an app adds the creator as an app admin.
 
-Permissions are implemented in `src/server/auth/permissions.ts`:
+## Per-app roles
 
-| Function | Allowed roles |
-|----------|---------------|
-| `canManageApps` | superadmin, admin |
-| `canManageQuestions` | superadmin, admin |
-| `canManageInbox` | superadmin, admin |
-| `canManageTeam` | superadmin only |
-| `canViewAuditLog` | superadmin only |
+Membership is stored in `app_members` with a unique `(app_id, user_id)` pair. `src/server/auth/app-access.ts` enforces app access.
 
-Read endpoints (GET) generally require only a valid session. State-changing endpoints (POST, PATCH, DELETE) call `assertPermission` with the appropriate `canManage*` function.
+| Capability within an app | app admin | app viewer |
+|--------------------------|:---------:|:----------:|
+| View app, installations, questions, answers, and conversations | Yes | Yes |
+| Export answers | Yes | Yes |
+| Update app, rotate key, revoke installation | Yes | No |
+| Create/update/publish questions | Yes | No |
+| Reply/close/reopen conversations | Yes | No |
+| Add/remove members or change app roles | Yes | No |
 
-## Superadmin safeguards
+Global superadmins bypass app membership checks. For other users, `appRole` governs app operations independently of global role: a global admin with app viewer membership cannot manage that app; a global viewer with app admin membership can manage it. Global role restrictions still apply to creating apps and system-wide operations.
 
-- The bootstrap script creates a superadmin only when no `superadmin` or `admin` users exist.
-- The application must never allow removal, disabling, or demotion of the final active superadmin.
-- New team accounts receive a temporary password and `mustChangePassword=true` until first login.
+`assertCanViewApp` requires membership; `assertCanManageApp` requires app admin membership. List queries filter to accessible apps using `getAccessibleAppIds` or `resolveAppIdFilter`. Read routes require a valid session plus the relevant app access checks, which may occur in services.
 
-## Mobile clients
+## Membership and account safeguards
 
-Mobile clients do not use administrator roles. Each installation token:
+- App membership is assigned to an existing, enabled user by email; it does not create a new account.
+- App membership operations prevent removing or demoting the last app admin.
+- Team management prevents disabling or demoting the final active global superadmin.
+- New team accounts receive a generated temporary password and must change it on first login. No outbound email delivery is currently implemented.
+- Public administrator signup is disabled.
+- Bootstrap creates `SUPERADMIN_EMAIL` if that email is absent, even if other admin accounts exist. It does not overwrite an existing account or password.
 
-- Is scoped to one app (`appId`) and one local user identity (`userGuid`)
-- Can only access conversations and messages belonging to that installation
-- Can only see active questions for its app
-- Is invalidated when revoked by an admin or when a new token is issued via re-registration
+See `src/server/services/app-members.service.ts`, `src/server/services/team.service.ts`, and `scripts/bootstrap-superadmin.mjs` for implementation.
 
-## Creating users
+## Mobile and website clients
 
-Only a superadmin can create users via `POST /api/admin/team` with:
+Client installations use bearer tokens, separate from administrator roles and sessions. Each token is scoped to one app and installation. Clients can access only their own conversations and messages, and eligible active questions for their app.
 
-- `name`, `email`, `role` (`admin` or `viewer`; superadmin assignment is restricted)
-- A generated temporary password displayed once (optionally emailed when SMTP is configured)
-
-Public self-registration is not available.
+Tokens have no time-based expiry. Revocation and re-registration invalidate the current token; re-registration clears revocation and issues a replacement. App key rotation affects future registrations, while existing installation tokens remain valid. An inactive app rejects authenticated access.

@@ -1,4 +1,6 @@
-# Feedback Hub — Implementation Specification
+# Feedback Hub — Original Implementation Specification
+
+> Historical design reference. The instructions below describe the original implementation task; they are not current agent instructions. Start with `AGENTS.md` and `README.md`. Verify current behavior against code and tests; later implementation decisions may supersede this plan.
 
 ## 1. Instruction to the implementation agent
 
