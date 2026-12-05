@@ -6,12 +6,18 @@ import { authClient } from "@/lib/auth-client";
 import { adminApi } from "@/lib/admin-api";
 import type { TeamUser } from "@/lib/admin-types";
 import { formatDate } from "@/lib/format";
-import { ROLES, type Role } from "@/shared/constants";
+import {
+  ADMIN_PASSWORD_MAX_LENGTH,
+  ADMIN_PASSWORD_MIN_LENGTH,
+  ROLES,
+  type Role,
+} from "@/shared/constants";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -41,7 +47,16 @@ export default function TeamPage() {
   const [error, setError] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [confirmDisable, setConfirmDisable] = useState<string | null>(null);
-  const [tempPassword, setTempPassword] = useState<string | null>(null);
+  const [createdCredentials, setCreatedCredentials] = useState<{
+    email: string;
+    password: string;
+  } | null>(null);
+  const [createError, setCreateError] = useState<string | null>(null);
+  const [passwordUser, setPasswordUser] = useState<TeamUser | null>(null);
+  const [newPassword, setNewPassword] = useState("");
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [passwordSaving, setPasswordSaving] = useState(false);
+  const [passwordUpdatedFor, setPasswordUpdatedFor] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
 
   const [name, setName] = useState("");
@@ -52,7 +67,6 @@ export default function TeamPage() {
 
   useEffect(() => {
     if (isSuperadmin) void load();
-    else setLoading(false);
   }, [isSuperadmin]);
 
   async function load() {
@@ -69,19 +83,50 @@ export default function TeamPage() {
   }
 
   async function handleCreate() {
+    setCreateError(null);
     setActionLoading(true);
     try {
       const result = await adminApi.createTeamUser({ name, email, role });
-      setTempPassword(result.temporaryPassword);
+      setCreatedCredentials({
+        email: result.user.email,
+        password: result.temporaryPassword,
+      });
       setCreateOpen(false);
       setName("");
       setEmail("");
       setRole("admin");
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to create user");
+      setCreateError(err instanceof Error ? err.message : "Failed to create user");
     } finally {
       setActionLoading(false);
+    }
+  }
+
+  function closePasswordDialog() {
+    setPasswordUser(null);
+    setNewPassword("");
+    setPasswordError(null);
+  }
+
+  async function handlePasswordUpdate() {
+    if (!passwordUser || passwordSaving) return;
+
+    setPasswordSaving(true);
+    setPasswordError(null);
+    setPasswordUpdatedFor(null);
+    try {
+      await adminApi.updateTeamPassword(passwordUser.id, newPassword);
+      closePasswordDialog();
+      if (passwordUser.id === session?.user.id) {
+        window.location.replace("/login");
+        return;
+      }
+      setPasswordUpdatedFor(passwordUser.email);
+    } catch (err) {
+      setPasswordError(err instanceof Error ? err.message : "Failed to update password");
+    } finally {
+      setPasswordSaving(false);
     }
   }
 
@@ -124,20 +169,30 @@ export default function TeamPage() {
   return (
     <div className="space-y-4">
       <div className="flex justify-end">
-        <Button onClick={() => setCreateOpen(true)}>
+        <Button
+          onClick={() => {
+            setCreateError(null);
+            setCreateOpen(true);
+          }}
+        >
           <Plus className="h-4 w-4" />
           Add user
         </Button>
       </div>
 
-      {tempPassword ? (
+      {createdCredentials ? (
         <div className="rounded-lg border border-amber-200 bg-amber-50 p-4">
-          <p className="text-sm font-medium text-gray-900">Temporary password — copy now</p>
-          <code className="mt-2 block font-mono text-sm">{tempPassword}</code>
-          <Button className="mt-3" variant="outline" size="sm" onClick={() => setTempPassword(null)}>
+          <p className="text-sm font-medium text-gray-900">Temporary password for {createdCredentials.email}</p>
+          <p className="mt-1 text-sm text-gray-700">Copy this password before dismissing. The user must change it on first sign-in.</p>
+          <code className="mt-2 block font-mono text-sm">{createdCredentials.password}</code>
+          <Button className="mt-3" variant="outline" size="sm" onClick={() => setCreatedCredentials(null)}>
             Dismiss
           </Button>
         </div>
+      ) : null}
+
+      {passwordUpdatedFor ? (
+        <p role="status" className="text-sm">Password updated for {passwordUpdatedFor}.</p>
       ) : null}
 
       {loading ? (
@@ -188,6 +243,14 @@ export default function TeamPage() {
                   </TableCell>
                   <TableCell className="text-gray-500">{formatDate(user.createdAt)}</TableCell>
                   <TableCell>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      aria-label={`Edit password for ${user.email}`}
+                      onClick={() => setPasswordUser(user)}
+                    >
+                      Edit password
+                    </Button>
                     {user.disabledAt ? (
                       <Button variant="ghost" size="sm" onClick={() => void handleEnable(user.id)}>
                         Enable
@@ -214,6 +277,9 @@ export default function TeamPage() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Add team member</DialogTitle>
+            <DialogDescription>
+              A temporary password will appear on the Team page after you create the account.
+            </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
@@ -240,6 +306,7 @@ export default function TeamPage() {
               </Select>
             </div>
           </div>
+          {createError ? <p role="alert" className="text-sm text-red-600">{createError}</p> : null}
           <DialogFooter>
             <Button variant="outline" onClick={() => setCreateOpen(false)}>
               Cancel
@@ -248,6 +315,57 @@ export default function TeamPage() {
               {actionLoading ? "Creating…" : "Create user"}
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={!!passwordUser}
+        onOpenChange={(open) => {
+          if (!open && !passwordSaving) closePasswordDialog();
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit password</DialogTitle>
+            <DialogDescription>
+              Set a temporary password for {passwordUser?.email}. This signs the user out
+              and requires them to change it at their next sign-in.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            className="space-y-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void handlePasswordUpdate();
+            }}
+          >
+            <div className="space-y-2">
+              <Label htmlFor="team-new-password">New password</Label>
+              <Input
+                id="team-new-password"
+                type="password"
+                autoComplete="new-password"
+                value={newPassword}
+                onChange={(event) => setNewPassword(event.target.value)}
+                minLength={ADMIN_PASSWORD_MIN_LENGTH}
+                maxLength={ADMIN_PASSWORD_MAX_LENGTH}
+                required
+                disabled={passwordSaving}
+              />
+              <p className="text-sm text-gray-600">
+                Use {ADMIN_PASSWORD_MIN_LENGTH}–{ADMIN_PASSWORD_MAX_LENGTH} characters.
+              </p>
+            </div>
+            {passwordError ? <p role="alert" className="text-sm text-red-600">{passwordError}</p> : null}
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={closePasswordDialog} disabled={passwordSaving}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={passwordSaving || newPassword.length < ADMIN_PASSWORD_MIN_LENGTH}>
+                {passwordSaving ? "Saving…" : "Save password"}
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 

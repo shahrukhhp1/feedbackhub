@@ -15,6 +15,7 @@ import type {
   Question,
   TeamUser,
 } from "@/lib/admin-types";
+import type { SearchAnswersInput } from "@/server/validation/admin";
 import type { Role, AppMemberRole } from "@/shared/constants";
 
 export class AdminApiError extends Error {
@@ -174,6 +175,13 @@ export const adminApi = {
     limit?: number;
   }) => adminFetch<PaginatedResult<Answer>>(`/api/admin/answers${qs(params ?? {})}`),
 
+  searchAnswers: (filters: Partial<SearchAnswersInput>, signal: AbortSignal) =>
+    adminFetch<PaginatedResult<Answer>>("/api/admin/answers", {
+      method: "POST",
+      body: JSON.stringify(filters),
+      signal,
+    }),
+
   exportAnswers: async (params: { appId: string; from: string; to: string }) => {
     const res = await fetch(`/api/admin/answers/export${qs(params)}`, {
       credentials: "include",
@@ -209,6 +217,12 @@ export const adminApi = {
 
   enableTeamUser: (id: string) =>
     adminFetch<TeamUser>(`/api/admin/team/${id}/enable`, { method: "POST" }),
+
+  updateTeamPassword: (id: string, password: string) =>
+    adminFetch<{ success: true }>(`/api/admin/team/${id}/reset-password`, {
+      method: "PATCH",
+      body: JSON.stringify({ password }),
+    }),
 
   resetTeamPassword: (id: string) =>
     adminFetch<{ temporaryPassword: string }>(`/api/admin/team/${id}/reset-password`, {

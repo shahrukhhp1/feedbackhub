@@ -2,13 +2,12 @@ import "server-only";
 
 import { randomUUID } from "crypto";
 import { hashPassword } from "better-auth/crypto";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { ApiError } from "@/server/api/errors";
 import { getDb } from "@/server/db";
 import { account, session, user } from "@/server/db/schema";
 import {
   countActiveSuperadmins,
-  createUser,
   disableUser,
   enableUser,
   getUserById,
@@ -215,26 +214,49 @@ export async function resetTeamUserPassword(
   actorUserId: string,
   ipAddress?: string,
 ) {
-  const target = await getUserById(userId);
-  if (!target) {
-    throw ApiError.notFound("User not found");
-  }
-
   const tempPassword = generateTempPassword();
-  const passwordHash = await hashPassword(tempPassword);
+  await updateTeamUserPassword(userId, tempPassword, actorUserId, ipAddress);
+  return { temporaryPassword: tempPassword };
+}
+
+export async function updateTeamUserPassword(
+  userId: string,
+  password: string,
+  actorUserId: string,
+  ipAddress?: string,
+) {
+  const passwordHash = await hashPassword(password);
   const now = new Date();
   const db = getDb();
 
   await db.transaction(async (tx) => {
-    await tx
-      .update(account)
-      .set({ password: passwordHash, updatedAt: now })
-      .where(eq(account.userId, userId));
-
-    await tx
+    const [target] = await tx
       .update(user)
       .set({ mustChangePassword: true, updatedAt: now })
-      .where(eq(user.id, userId));
+      .where(eq(user.id, userId))
+      .returning({ email: user.email });
+
+    if (!target) {
+      throw ApiError.notFound("User not found");
+    }
+
+    const credentials = await tx
+      .update(account)
+      .set({ password: passwordHash, updatedAt: now })
+      .where(and(eq(account.userId, userId), eq(account.providerId, "credential")))
+      .returning({ id: account.id });
+
+    if (credentials.length === 0) {
+      await tx.insert(account).values({
+        id: randomUUID(),
+        accountId: target.email,
+        providerId: "credential",
+        userId,
+        password: passwordHash,
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
 
     await tx.delete(session).where(eq(session.userId, userId));
   });
@@ -246,8 +268,6 @@ export async function resetTeamUserPassword(
     entityId: userId,
     ipAddress,
   });
-
-  return { temporaryPassword: tempPassword };
 }
 
 async function revokeUserSessions(userId: string): Promise<number> {

@@ -11,6 +11,7 @@ import * as schema from "@/server/db/schema";
 import { getEnv } from "@/server/env";
 import { getUserByEmail } from "@/server/repositories/users";
 import { normalizeEmail } from "@/server/security/crypto";
+import { ADMIN_PASSWORD_MAX_LENGTH, ADMIN_PASSWORD_MIN_LENGTH } from "@/shared/constants";
 import { buildAuthTrustedOrigins } from "./trusted-origins";
 
 const env = getEnv();
@@ -27,7 +28,8 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     disableSignUp: true,
-    minPasswordLength: 6,
+    minPasswordLength: ADMIN_PASSWORD_MIN_LENGTH,
+    maxPasswordLength: ADMIN_PASSWORD_MAX_LENGTH,
     revokeSessionsOnPasswordReset: true,
   },
   session: {

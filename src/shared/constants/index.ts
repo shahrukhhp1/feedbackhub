@@ -1,6 +1,9 @@
 export const ROLES = ["superadmin", "admin", "viewer"] as const;
 export type Role = (typeof ROLES)[number];
 
+export const ADMIN_PASSWORD_MIN_LENGTH = 6;
+export const ADMIN_PASSWORD_MAX_LENGTH = 128;
+
 export const APP_STATUSES = ["active", "inactive"] as const;
 export type AppStatus = (typeof APP_STATUSES)[number];
 

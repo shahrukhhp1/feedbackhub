@@ -1,12 +1,13 @@
 import { z } from "zod";
 import {
+  ADMIN_PASSWORD_MAX_LENGTH,
+  ADMIN_PASSWORD_MIN_LENGTH,
   ANSWER_TYPES,
   APP_MEMBER_ROLES,
   APP_STATUSES,
   CONVERSATION_STATUSES,
   DEFAULT_PAGE_LIMIT,
   MAX_MESSAGE_BODY_LENGTH,
-  MAX_SUBJECT_LENGTH,
   QUESTION_STATUSES,
   ROLES,
   SYNC_REPLY_LIMIT,
@@ -115,6 +116,18 @@ export const listAnswersQuerySchema = paginationQuerySchema.extend({
   to: z.iso.datetime({ offset: true }).optional(),
 });
 
+export const searchAnswersSchema = listAnswersQuerySchema.extend({
+  userGuid: z.string().max(128).optional(),
+  installationId: uuidSchema.optional(),
+  contactEmail: z.string().max(255).nullable().optional(),
+  questionText: z.string().optional(),
+  answerType: z.enum(ANSWER_TYPES).optional(),
+  answer: z.json().optional(),
+  submittedMinute: z.iso.datetime({ offset: true }).optional(),
+});
+
+export type SearchAnswersInput = z.infer<typeof searchAnswersSchema>;
+
 export const exportAnswersQuerySchema = z.object({
   appId: uuidSchema,
   from: z.iso.datetime({ offset: true }),
@@ -125,6 +138,10 @@ export const createTeamUserSchema = z.object({
   name: nonEmptyString.max(120),
   email: z.email().max(320),
   role: z.enum(ROLES),
+});
+
+export const updateTeamPasswordSchema = z.object({
+  password: z.string().min(ADMIN_PASSWORD_MIN_LENGTH).max(ADMIN_PASSWORD_MAX_LENGTH),
 });
 
 export const updateTeamUserRoleSchema = z.object({

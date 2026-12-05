@@ -2,7 +2,7 @@ import "server-only";
 
 import { ApiError } from "@/server/api/errors";
 import { getDb } from "@/server/db";
-import { assertCanManageApp, assertCanViewApp } from "@/server/auth/app-access";
+import { assertCanViewApp } from "@/server/auth/app-access";
 import { getAppById } from "@/server/repositories/apps";
 import {
   createAnswer,
@@ -16,6 +16,7 @@ import type { Installation } from "@/server/repositories/installations";
 import { createMessage } from "@/server/repositories/messages";
 import { getQuestion } from "@/server/repositories/questions";
 import { escapeCsvField } from "@/server/security/csv";
+import type { SearchAnswersInput } from "@/server/validation/admin";
 import { validateAnswerContent } from "@/server/validation/answers";
 import type { SubmitAnswerInput } from "@/server/validation/mobile";
 import type { Role } from "@/shared/constants";
@@ -171,19 +172,13 @@ export async function getAnswerConversation(answerId: string) {
 export async function listAnswersForAdmin(
   actorUserId: string,
   actorRole: Role | string,
-  filters: {
-    appId?: string;
-    questionId?: string;
-    from?: string;
-    to?: string;
-    cursor?: string;
-    limit?: number;
-  },
+  filters: SearchAnswersInput,
 ) {
   const appIds = await resolveAccessibleAppIdsForActor(actorUserId, actorRole, filters.appId);
   const page = await listAnswers({
+    ...filters,
     appIds,
-    questionId: filters.questionId,
+    submittedMinute: filters.submittedMinute ? new Date(filters.submittedMinute) : undefined,
     from: filters.from ? new Date(filters.from) : undefined,
     to: filters.to ? new Date(filters.to) : undefined,
     cursor: filters.cursor,

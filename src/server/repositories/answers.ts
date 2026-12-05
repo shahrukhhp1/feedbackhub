@@ -1,13 +1,18 @@
-import { and, asc, desc, eq, gte, inArray, lt, lte, or } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { getDb } from "@/server/db";
 import { answers, installations } from "@/server/db/schema";
+import type { SearchAnswersInput } from "@/server/validation/admin";
 import type { CursorPage, DbOrTransaction } from "./types";
 
 export type Answer = typeof answers.$inferSelect;
 export type NewAnswer = typeof answers.$inferInsert;
 export type AnswerWithUser = Answer & { userGuid: string; contactEmail: string | null };
 
-export type ListAnswersFilters = {
+export type ListAnswersFilters = Pick<
+  SearchAnswersInput,
+  "userGuid" | "installationId" | "contactEmail" | "questionText" | "answerType" | "answer"
+> & {
+  submittedMinute?: Date;
   appId?: string;
   appIds?: string[];
   questionId?: string;
@@ -83,6 +88,33 @@ export async function listAnswers(
   }
   if (filters.questionId) {
     conditions.push(eq(answers.questionId, filters.questionId));
+  }
+  if (filters.userGuid !== undefined) {
+    conditions.push(eq(installations.userGuid, filters.userGuid));
+  }
+  if (filters.installationId) {
+    conditions.push(eq(answers.installationId, filters.installationId));
+  }
+  if (filters.contactEmail !== undefined) {
+    conditions.push(filters.contactEmail === null
+      ? isNull(installations.contactEmail)
+      : eq(installations.contactEmail, filters.contactEmail));
+  }
+  if (filters.questionText !== undefined) {
+    conditions.push(eq(answers.questionTextSnapshot, filters.questionText));
+  }
+  if (filters.answerType) {
+    conditions.push(eq(answers.answerType, filters.answerType));
+  }
+  if (filters.answer !== undefined) {
+    conditions.push(sql`${answers.answer} = ${JSON.stringify(filters.answer)}::jsonb`);
+  }
+  if (filters.submittedMinute) {
+    const start = filters.submittedMinute;
+    conditions.push(
+      gte(answers.createdAt, start),
+      lt(answers.createdAt, new Date(start.getTime() + 60_000)),
+    );
   }
   if (filters.from) {
     conditions.push(gte(answers.createdAt, filters.from));
