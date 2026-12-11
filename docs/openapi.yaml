@@ -17,6 +17,8 @@ tags:
     description: Registration and token issuance
   - name: Sync
     description: Questions and admin reply synchronization
+  - name: Promotions
+    description: Published cross-promotion catalog
   - name: Answers
     description: Question answer submission
   - name: Conversations
@@ -160,6 +162,52 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           description: App is not available
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /promotions:
+    get:
+      tags: [Promotions]
+      summary: Get published promotion cards
+      description: |
+        Uses the authenticated installation's app and stored platform. Returns published cards
+        for its current organization and platform where the audience is general or that app.
+        The receiving app is excluded. For the same destination, a targeted card takes precedence.
+        Installations with no eligible cards, no organization, or no supported platform receive an empty list.
+        All GET responses include Cache-Control no-store.
+      operationId: getPromotions
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Published promotion cards
+          headers:
+            x-request-id:
+              $ref: "#/components/headers/XRequestId"
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/PromotionCard"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: The receiving app is unavailable
           content:
             application/json:
               schema:
@@ -490,6 +538,29 @@ components:
         format: uuid
 
   schemas:
+    PromotionCard:
+      type: object
+      additionalProperties: false
+      required: [appId, name, storeUrl, iconUrl, imageUrl, text]
+      properties:
+        appId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        storeUrl:
+          type: string
+          format: uri
+        iconUrl:
+          type: [string, "null"]
+          format: uri
+        imageUrl:
+          type: [string, "null"]
+          format: uri
+        text:
+          type: [string, "null"]
+          maxLength: 500
+
     ErrorBody:
       type: object
       required: [code, message, requestId]

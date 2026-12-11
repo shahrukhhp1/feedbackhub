@@ -46,7 +46,7 @@ export async function enableUser(id: string): Promise<User | undefined> {
 export async function updateUserRole(id: string, role: Role): Promise<User | undefined> {
   const [updated] = await getDb()
     .update(user)
-    .set({ role, updatedAt: new Date() })
+    .set({ role, ...(role === "admin" ? {} : { isVip: false }), updatedAt: new Date() })
     .where(eq(user.id, id))
     .returning();
   return updated;
@@ -75,4 +75,12 @@ export async function getAdminUsers(): Promise<User[]> {
     .from(user)
     .where(and(inArray(user.role, ["superadmin", "admin"]), isNull(user.disabledAt)))
     .orderBy(user.name);
+}
+
+export async function updateAdminVip(id: string, isVip: boolean): Promise<User | undefined> {
+  const [updated] = await getDb().update(user)
+    .set({ isVip, updatedAt: new Date() })
+    .where(and(eq(user.id, id), eq(user.role, "admin")))
+    .returning();
+  return updated;
 }

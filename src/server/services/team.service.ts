@@ -12,6 +12,7 @@ import {
   enableUser,
   getUserById,
   listUsers,
+  updateAdminVip,
   updateUserRole,
 } from "@/server/repositories/users";
 import { generateTempPassword, normalizeEmail } from "@/server/security/crypto";
@@ -288,4 +289,24 @@ async function assertCanModifySuperadmin(
   if (activeSuperadmins <= 1 && (!nextRole || nextRole !== "superadmin")) {
     throw ApiError.conflict("Cannot modify the final active superadmin");
   }
+}
+
+export async function updateTeamAdminVip(
+  userId: string,
+  isVip: boolean,
+  actorUserId: string,
+  ipAddress: string,
+) {
+  const updated = await updateAdminVip(userId, isVip);
+  if (!updated) throw ApiError.notFound("Admin account not found");
+
+  await logAction({
+    actorUserId,
+    action: "team.vip_changed",
+    entityType: "user",
+    entityId: userId,
+    metadata: { isVip },
+    ipAddress,
+  });
+  return updated;
 }

@@ -122,6 +122,34 @@ Poll sync periodically (e.g. on app foreground, after network reconnect, or on a
 
 After extended offline time, sync with the saved cursor. The server returns all pending replies in batches of 100. Loop until `hasMore` is absent or `false`.
 
+### Load promotions
+
+When a user opens **More Apps & Games** or an equivalent website screen, use the existing installation token:
+
+```http
+GET /api/v1/promotions
+Authorization: Bearer <installation-token>
+```
+
+Register website installations with `platform: "web"`. Android and iOS installations use `"android"` and `"ios"`. The server determines the app, organization, and platform from stored records. No query parameters are needed. If an existing installation lacks a supported platform, re-register it with the correct platform and securely replace the token with the one returned by registration.
+
+```json
+{
+  "items": [
+    {
+      "appId": "00000000-0000-4000-8000-000000000002",
+      "name": "Puzzle",
+      "storeUrl": "https://publisher.example.com/puzzle",
+      "iconUrl": null,
+      "imageUrl": null,
+      "text": "Play a new puzzle every day."
+    }
+  ]
+}
+```
+
+Render the name, optional text and artwork, and open `storeUrl` when the user selects the card. An empty `items` array means the installation has no eligible cards. On a network or server error, offer a retry. Fetch again on each screen open so changes to publication or app membership are reflected.
+
 ## 4. Submit an answer
 
 **Endpoint:** `POST /api/v1/answers`

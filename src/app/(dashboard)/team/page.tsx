@@ -164,6 +164,19 @@ export default function TeamPage() {
     }
   }
 
+  async function handleVipChange(user: TeamUser) {
+    setActionLoading(true);
+    setError(null);
+    try {
+      const updated = await adminApi.updateTeamVip(user.id, !user.isVip);
+      setUsers((current) => current.map((item) => item.id === updated.id ? updated : item));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to update VIP status");
+    } finally {
+      setActionLoading(false);
+    }
+  }
+
   if (!isSuperadmin) return <PermissionDeniedState />;
 
   return (
@@ -195,6 +208,8 @@ export default function TeamPage() {
         <p role="status" className="text-sm">Password updated for {passwordUpdatedFor}.</p>
       ) : null}
 
+      {error && users.length > 0 && <p role="alert" className="text-sm text-red-600">{error}</p>}
+
       {loading ? (
         <LoadingState />
       ) : error && users.length === 0 ? (
@@ -209,6 +224,7 @@ export default function TeamPage() {
                 <TableHead>Name</TableHead>
                 <TableHead>Email</TableHead>
                 <TableHead>Role</TableHead>
+                <TableHead>VIP</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Created</TableHead>
                 <TableHead />
@@ -235,6 +251,15 @@ export default function TeamPage() {
                         ))}
                       </SelectContent>
                     </Select>
+                  </TableCell>
+                  <TableCell>
+                    {user.role === "admin" && (
+                      <Button size="sm" variant="outline" aria-pressed={user.isVip}
+                        aria-label={user.isVip ? `Remove VIP from ${user.name}` : `Mark ${user.name} as VIP`}
+                        onClick={() => void handleVipChange(user)} disabled={actionLoading}>
+                        {user.isVip ? "Remove VIP" : "Mark VIP"}
+                      </Button>
+                    )}
                   </TableCell>
                   <TableCell>
                     <Badge variant={user.disabledAt ? "destructive" : "success"}>

@@ -2,6 +2,7 @@ import {
   bigint,
   boolean,
   check,
+  foreignKey,
   index,
   jsonb,
   pgTable,
@@ -26,6 +27,7 @@ export const user = pgTable("user", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   role: varchar("role", { length: 20 }).notNull().default("admin"),
+  isVip: boolean("is_vip").notNull().default(false),
   mustChangePassword: boolean("must_change_password").notNull().default(false),
   disabledAt: timestamp("disabled_at", { withTimezone: true }),
 });
@@ -72,6 +74,30 @@ export const verification = pgTable("verification", {
 
 // ─── Application tables ───────────────────────────────────────────────────────
 
+export const organizations = pgTable("organizations", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: varchar("name", { length: 60 }).notNull(),
+  ownerUserId: text("owner_user_id").references(() => user.id, { onDelete: "restrict" }),
+}, (table) => [index("organizations_owner_user_id_idx").on(table.ownerUserId)]);
+
+export const organizationMembers = pgTable(
+  "organization_members",
+  {
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ name: "organization_members_pk", columns: [table.organizationId, table.userId] }),
+    index("organization_members_user_id_idx").on(table.userId),
+  ],
+);
+
 export const apps = pgTable(
   "apps",
   {
@@ -80,12 +106,59 @@ export const apps = pgTable(
     slug: varchar("slug", { length: 80 }).notNull().unique(),
     clientKey: varchar("client_key", { length: 120 }).notNull(),
     status: varchar("status", { length: 20 }).notNull().default("active"),
+    organizationId: uuid("organization_id").references(() => organizations.id, {
+      onDelete: "restrict",
+    }),
     createdBy: text("created_by")
       .notNull()
       .references(() => user.id),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
+  (table) => [
+    index("apps_organization_id_idx").on(table.organizationId),
+    unique("apps_organization_id_id_unique").on(table.organizationId, table.id),
+  ],
+);
+
+export const promotions = pgTable(
+  "promotions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "restrict" }),
+    promotedAppId: uuid("promoted_app_id").notNull(),
+    audienceAppId: uuid("audience_app_id"),
+    platform: varchar("platform", { length: 20 }).notNull(),
+    storeUrl: text("store_url").notNull(),
+    iconUrl: text("icon_url"),
+    imageUrl: text("image_url"),
+    text: varchar("text", { length: 500 }),
+    isPublished: boolean("is_published").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    foreignKey({
+      name: "promotions_organization_promoted_app_fk",
+      columns: [table.organizationId, table.promotedAppId],
+      foreignColumns: [apps.organizationId, apps.id],
+    }).onDelete("restrict").onUpdate("restrict"),
+    foreignKey({
+      name: "promotions_organization_audience_app_fk",
+      columns: [table.organizationId, table.audienceAppId],
+      foreignColumns: [apps.organizationId, apps.id],
+    }).onDelete("restrict").onUpdate("restrict"),
+    check("promotions_platform_check", sql`${table.platform} IN ('android', 'ios', 'web')`),
+    check("promotions_no_self_target", sql`${table.audienceAppId} <> ${table.promotedAppId}`),
+    index("promotions_catalog_idx").on(table.organizationId, table.platform, table.isPublished),
+    uniqueIndex("promotions_general_unique")
+      .on(table.organizationId, table.platform, table.promotedAppId)
+      .where(sql`${table.audienceAppId} IS NULL`),
+    uniqueIndex("promotions_targeted_unique")
+      .on(table.organizationId, table.platform, table.promotedAppId, table.audienceAppId)
+      .where(sql`${table.audienceAppId} IS NOT NULL`),
+  ],
 );
 
 export const appMembers = pgTable(

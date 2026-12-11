@@ -21,6 +21,7 @@ const pageTitles: Record<string, string> = {
   "/questions": "Questions",
   "/integration": "Integration",
   "/apps": "Apps",
+  "/organizations": "Organizations",
   "/answers": "Answers",
   "/team": "Team",
   "/audit-log": "Audit log",
@@ -29,6 +30,8 @@ const pageTitles: Record<string, string> = {
 
 function getPageTitle(pathname: string): string {
   if (pageTitles[pathname]) return pageTitles[pathname];
+  if (pathname.startsWith("/organizations/") && pathname.endsWith("/members")) return "Organization members";
+  if (pathname.startsWith("/organizations/") && pathname.endsWith("/promotions")) return "Promotions";
   if (pathname.startsWith("/inbox/")) return "Conversation";
   if (pathname.startsWith("/questions/new")) return "New question";
   if (pathname.startsWith("/questions/")) return "Question";

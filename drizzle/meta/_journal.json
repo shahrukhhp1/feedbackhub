@@ -50,6 +50,27 @@
       "when": 1787115632345,
       "tag": "0006_seed_default_apps",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797007604328,
+      "tag": "0007_organizations_promotions",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797015091328,
+      "tag": "0008_organization_owner_and_vip",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797016599342,
+      "tag": "0009_organization_members",
+      "breakpoints": true
     }
   ]
 }

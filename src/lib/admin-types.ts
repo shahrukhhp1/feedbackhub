@@ -140,6 +140,7 @@ export interface TeamUser {
   name: string;
   email: string;
   role: Role;
+  isVip: boolean;
   disabledAt: string | null;
   mustChangePassword: boolean;
   createdAt: string;
@@ -159,3 +160,11 @@ export interface HealthStatus {
   status: string;
   checks?: { database: boolean };
 }
+export type Organization = { id: string; name: string };
+
+export type OrganizationApp = {
+  id: string;
+  name: string;
+  slug: string;
+  organizationId: string | null;
+};

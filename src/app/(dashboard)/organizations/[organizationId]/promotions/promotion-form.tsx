@@ -1,0 +1,116 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { adminApi } from "@/lib/admin-api";
+import { promotionPlatformSchema } from "@/server/validation/promotions";
+
+type AppOption = { id: string; name: string; slug: string };
+
+export function PromotionForm({ organizationId, apps }: {
+  organizationId: string;
+  apps: AppOption[];
+}) {
+  const router = useRouter();
+  const [promotedAppId, setPromotedAppId] = useState("");
+  const [audienceAppId, setAudienceAppId] = useState("");
+  const [pending, setPending] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    setPending(true);
+    setNotice("");
+    setError("");
+    try {
+      await adminApi.createPromotionDraft(organizationId, {
+        promotedAppId,
+        audienceAppId: audienceAppId || null,
+        platform: promotionPlatformSchema.parse(data.get("platform")),
+        storeUrl: String(data.get("storeUrl") ?? "").trim(),
+        iconUrl: String(data.get("iconUrl") ?? "").trim() || null,
+        imageUrl: String(data.get("imageUrl") ?? "").trim() || null,
+        text: String(data.get("text") ?? "").trim() || null,
+      });
+      form.reset();
+      setPromotedAppId("");
+      setAudienceAppId("");
+      setNotice("Promotion draft created.");
+      router.refresh();
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Could not create the promotion.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  const selectClass = "w-full rounded-md border bg-white px-3 py-2 text-sm";
+
+  return (
+    <form onSubmit={submit} className="rounded-lg border bg-white p-5">
+      <fieldset disabled={pending} className="space-y-4">
+        <legend className="font-semibold">New promotion</legend>
+        <p className="text-sm text-gray-600">
+          Use the app’s store listing for Android or iOS. Web destinations and artwork require approved HTTPS hosts.
+        </p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-2">
+            <Label htmlFor="promoted-app">Promoted app</Label>
+            <select id="promoted-app" className={selectClass} value={promotedAppId} required
+              onChange={(event) => {
+                const id = event.target.value;
+                setPromotedAppId(id);
+                if (id === audienceAppId) setAudienceAppId("");
+              }}>
+              <option value="">Choose an app</option>
+              {apps.map((app) => <option key={app.id} value={app.id}>{app.name} ({app.slug})</option>)}
+            </select>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="audience-app">Audience</Label>
+            <select id="audience-app" className={selectClass} value={audienceAppId}
+              onChange={(event) => setAudienceAppId(event.target.value)}>
+              <option value="">All other apps in this organization</option>
+              {apps.filter((app) => app.id !== promotedAppId).map((app) => (
+                <option key={app.id} value={app.id}>Only {app.name} ({app.slug})</option>
+              ))}
+            </select>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="platform">Platform</Label>
+            <select id="platform" name="platform" className={selectClass} defaultValue="android">
+              <option value="android">Android</option>
+              <option value="ios">iOS</option>
+              <option value="web">Web</option>
+            </select>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="store-url">Store or website URL</Label>
+            <Input id="store-url" name="storeUrl" type="url" maxLength={2048} required />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="icon-url">Icon URL (optional)</Label>
+            <Input id="icon-url" name="iconUrl" type="url" maxLength={2048} />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="image-url">Image URL (optional)</Label>
+            <Input id="image-url" name="imageUrl" type="url" maxLength={2048} />
+          </div>
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="promotion-text">Promotional text (optional)</Label>
+          <textarea id="promotion-text" name="text" className={selectClass} rows={3} maxLength={500} />
+        </div>
+        <Button type="submit" disabled={!promotedAppId}>{pending ? "Saving…" : "Create draft"}</Button>
+      </fieldset>
+      {error && <p role="alert" className="mt-3 text-sm text-red-600">{error}</p>}
+      <p role="status" className="text-sm">{notice}</p>
+    </form>
+  );
+}

@@ -375,3 +375,11 @@ pnpm db:migrate    # apply to database
 ```
 
 Source of truth: `src/server/db/schema.ts`
+
+## Organization ownership and VIP quotas
+
+Migration `0008_organization_owner_and_vip` adds the nullable `organizations.owner_user_id` foreign key to `user.id` and indexes it for owner-scoped queries. Existing organizations are unowned. It also adds `user.is_vip`, a non-null boolean that defaults to false. App quota usage is counted across `apps.organization_id` for all organizations an admin owns, including inactive apps. The creation and assignment paths lock the owner row before checking available capacity.
+
+### Organization members
+
+Migration `0009_organization_members` adds one row per delegated admin per organization. The composite primary key `(organization_id, user_id)` prevents duplicate membership, and an index on `user_id` supports finding a user’s organizations. Optional `created_by` and required `created_at` record who added the member and when. Ownership and organization quotas continue to use `organizations.owner_user_id`.

@@ -11,10 +11,13 @@ import type {
   HealthStatus,
   Installation,
   Message,
+  Organization,
+  OrganizationApp,
   PaginatedResult,
   Question,
   TeamUser,
 } from "@/lib/admin-types";
+import type { PromotionDetailsInput } from "@/server/validation/promotions";
 import type { SearchAnswersInput } from "@/server/validation/admin";
 import type { Role, AppMemberRole } from "@/shared/constants";
 
@@ -73,7 +76,45 @@ export const adminApi = {
 
   getApp: (id: string) => adminFetch<App>(`/api/admin/apps/${id}`),
 
-  createApp: (data: { name: string; slug: string; status?: string }) =>
+  listOrganizations: () => adminFetch<{ items: Organization[] }>("/api/admin/organizations"),
+
+  createOrganization: (name: string) =>
+    adminFetch<Organization>("/api/admin/organizations", {
+      method: "POST",
+      body: JSON.stringify({ name }),
+    }),
+
+  createPromotionDraft: (organizationId: string, data: PromotionDetailsInput) =>
+    adminFetch<{ id: string }>(`/api/admin/organizations/${organizationId}/promotions`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+
+  setPromotionPublication: (organizationId: string, promotionId: string, isPublished: boolean) =>
+    adminFetch<{ id: string; isPublished: boolean }>(
+      `/api/admin/organizations/${organizationId}/promotions/${promotionId}/publication`,
+      { method: "PATCH", body: JSON.stringify({ isPublished }) },
+    ),
+
+  addOrganizationMember: (organizationId: string, email: string) =>
+    adminFetch<{ userId: string }>(`/api/admin/organizations/${organizationId}/members`, {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    }),
+
+  removeOrganizationMember: (organizationId: string, userId: string) =>
+    adminFetch<{ userId: string }>(
+      `/api/admin/organizations/${organizationId}/members/${encodeURIComponent(userId)}`,
+      { method: "DELETE" },
+    ),
+
+  assignAppOrganization: (appId: string, organizationId: string | null) =>
+    adminFetch<OrganizationApp>(`/api/admin/organizations/apps/${appId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ organizationId }),
+    }),
+
+  createApp: (data: { name: string; slug: string; status?: string; organizationId?: string }) =>
     adminFetch<{ app: App; clientKey: string }>("/api/admin/apps", {
       method: "POST",
       body: JSON.stringify(data),
@@ -204,6 +245,12 @@ export const adminApi = {
     adminFetch<{ user: TeamUser; temporaryPassword: string }>("/api/admin/team", {
       method: "POST",
       body: JSON.stringify(data),
+    }),
+
+  updateTeamVip: (id: string, isVip: boolean) =>
+    adminFetch<TeamUser>(`/api/admin/team/${id}/vip`, {
+      method: "PATCH",
+      body: JSON.stringify({ isVip }),
     }),
 
   updateTeamRole: (id: string, role: Role) =>

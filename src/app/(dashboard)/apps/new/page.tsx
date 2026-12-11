@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { authClient } from "@/lib/auth-client";
+import type { Organization } from "@/lib/admin-types";
 import { adminApi } from "@/lib/admin-api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,11 +12,29 @@ import { Label } from "@/components/ui/label";
 
 export default function NewAppPage() {
   const router = useRouter();
+  const { data: session, isPending } = authClient.useSession();
+  const requiresOrganization = session?.user.role === "admin";
+  const [organizations, setOrganizations] = useState<Organization[] | null>(null);
+  const [organizationId, setOrganizationId] = useState("");
+
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [clientKey, setClientKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!requiresOrganization) return;
+    let active = true;
+    adminApi.listOrganizations().then(({ items }) => {
+      if (!active) return;
+      setOrganizations(items);
+      if (items.length === 1) setOrganizationId(items[0].id);
+    }).catch((error: Error) => {
+      if (active) setError(error.message);
+    });
+    return () => { active = false; };
+  }, [requiresOrganization]);
 
   function handleNameChange(value: string) {
     setName(value);
@@ -29,7 +49,7 @@ export default function NewAppPage() {
     setLoading(true);
 
     try {
-      const result = await adminApi.createApp({ name, slug });
+      const result = await adminApi.createApp({ name, slug, organizationId: organizationId || undefined });
       setClientKey(result.clientKey);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to create app");
@@ -75,9 +95,23 @@ export default function NewAppPage() {
           <p className="text-xs text-gray-500">Lowercase letters, numbers, and hyphens only.</p>
         </div>
 
+        {requiresOrganization && (
+          <div className="space-y-2">
+            <Label htmlFor="organization">Organization</Label>
+            <select id="organization" className="w-full rounded-md border bg-white px-3 py-2 text-sm"
+              required value={organizationId} onChange={(event) => setOrganizationId(event.target.value)}>
+              <option value="">Choose an organization</option>
+              {organizations?.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+            </select>
+            {organizations?.length === 0 && (
+              <Link href="/organizations" className="text-sm underline">Create an organization first</Link>
+            )}
+          </div>
+        )}
+
         {error ? <p className="text-sm text-red-600">{error}</p> : null}
 
-        <Button type="submit" disabled={loading}>
+        <Button type="submit" disabled={loading || isPending || (requiresOrganization && !organizationId)}>
           {loading ? "Creating…" : "Create app"}
         </Button>
       </form>

@@ -1,12 +1,15 @@
 import { and, desc, eq, inArray, lt, or } from "drizzle-orm";
 import { getDb } from "@/server/db";
-import { apps } from "@/server/db/schema";
+import { apps, organizations } from "@/server/db/schema";
+import { ApiError } from "@/server/api/errors";
+import { createAppMember } from "./app-members";
+import { assertAppCapacity, lockOrganizationOwner } from "./organization-quotas";
 import type { CursorPage } from "./types";
 
 export type App = typeof apps.$inferSelect;
 export type NewApp = typeof apps.$inferInsert;
 
-export type AppPublic = App;
+export type AppPublic = Pick<App, keyof typeof publicAppColumns>;
 
 const publicAppColumns = {
   id: apps.id,
@@ -19,9 +22,32 @@ const publicAppColumns = {
   updatedAt: apps.updatedAt,
 };
 
-export async function createApp(data: NewApp): Promise<App> {
-  const [app] = await getDb().insert(apps).values(data).returning();
-  return app;
+export async function createApp(data: NewApp): Promise<AppPublic> {
+  return getDb().transaction(async (tx) => {
+    const owner = await lockOrganizationOwner(tx, data.createdBy);
+    if (!owner || owner.disabledAt || (owner.role !== "admin" && owner.role !== "superadmin")) {
+      throw ApiError.forbidden();
+    }
+
+    if (owner.role === "admin") {
+      if (!data.organizationId) {
+        throw ApiError.validation("Choose one of your organizations before creating an app");
+      }
+      const [organization] = await tx.select({ id: organizations.id }).from(organizations)
+        .where(and(eq(organizations.id, data.organizationId), eq(organizations.ownerUserId, owner.id)));
+      if (!organization) throw ApiError.notFound("Organization not found");
+      await assertAppCapacity(tx, owner);
+    }
+
+    const [app] = await tx.insert(apps).values(data).returning(publicAppColumns);
+    await createAppMember({
+      appId: app.id,
+      userId: owner.id,
+      appRole: "admin",
+      createdBy: owner.id,
+    }, tx);
+    return app;
+  });
 }
 
 export async function getAppById(id: string): Promise<AppPublic | undefined> {

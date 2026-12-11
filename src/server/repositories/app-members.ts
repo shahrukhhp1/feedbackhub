@@ -1,5 +1,5 @@
 import { and, eq, inArray } from "drizzle-orm";
-import { getDb } from "@/server/db";
+import { getDb, type Database } from "@/server/db";
 import { appMembers, user } from "@/server/db/schema";
 import type { AppMemberRole } from "@/shared/constants";
 
@@ -11,8 +11,11 @@ export type AppMemberWithUser = AppMember & {
   name: string;
 };
 
-export async function createAppMember(data: NewAppMember): Promise<AppMember> {
-  const [member] = await getDb().insert(appMembers).values(data).returning();
+export async function createAppMember(
+  data: NewAppMember,
+  executor: Pick<Database, "insert"> = getDb(),
+): Promise<AppMember> {
+  const [member] = await executor.insert(appMembers).values(data).returning();
   return member;
 }
 

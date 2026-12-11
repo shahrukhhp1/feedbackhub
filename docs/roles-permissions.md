@@ -9,10 +9,25 @@ Authorization has two layers: a global user role and a per-app membership role. 
 | Access every app without membership | Yes | No | No |
 | Create an app | Yes | Yes | No |
 | Manage team accounts and global roles | Yes | No | No |
+| Create organizations | Yes | Yes, subject to quota | No |
+| Create, publish, and unpublish promotions | Any organization | Organizations they own or belong to | No |
+| Add or remove organization admins | Any organization | Organizations they own | No |
+| Move or unassign existing apps | Yes | No | No |
+| List all user accounts and manage admin VIP status | Yes | No | No |
 | View audit logs | Yes | No | No |
 | Access app resources | All apps | Membership required | Membership required |
 
 Global roles are stored in `user.role`. Global helpers live in `src/server/auth/permissions.ts`. Creating an app adds the creator as an app admin.
+
+## Organization and app limits
+
+An admin can create one organization and up to five apps under it. A superadmin can grant VIP status in **Team**, raising the limit to 10 owned organizations and 100 apps in total across them. New apps created by an admin must belong to an organization they own. The quota counts all apps assigned to those organizations, including inactive apps. A superadmin moving an app into an owned organization uses one of its owner's slots.
+
+Removing VIP preserves existing organizations and apps. An admin at or above either standard limit cannot add another of that resource. Existing organizations start without an owner and existing app assignments and feedback permissions are preserved.
+
+## Organization admins
+
+An owner or superadmin can add an existing active global admin by email from **Organizations → select the organization → Manage members**. Members can open that organization and manage its promotions. Membership grants no app creation, app assignment, member management, or app feedback access. Joining another organization uses none of the member’s quota. Disabled accounts and accounts outside the global admin role cannot use delegated access.
 
 ## Per-app roles
 

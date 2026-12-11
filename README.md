@@ -73,6 +73,8 @@ Open [http://localhost:3000](http://localhost:3000). Sign in with `SUPERADMIN_EM
 | `COOKIE_SECURE` | Set to `true` when serving HTTPS; defaults to `false` independently of `NODE_ENV` |
 | `AUTH_TRUSTED_ORIGINS` | Additional trusted admin auth origins, comma-separated; base URL and its alternate www origin are included automatically (except localhost) |
 | `CORS_ALLOWED_ORIGINS` | Parsed but currently unused by client API CORS; does not enforce an allowlist |
+| `PROMOTION_ARTWORK_HOSTS` | Comma-separated HTTPS hostnames approved for promotion icons and images |
+| `PROMOTION_WEBSITE_HOSTS` | Comma-separated HTTPS hostnames approved for web promotion destinations |
 | `SMTP_HOST` | Reserved SMTP setting; outbound email delivery is not currently implemented |
 | `SMTP_PORT` | SMTP port |
 | `SMTP_USER` | SMTP username |

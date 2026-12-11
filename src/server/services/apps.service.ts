@@ -7,7 +7,6 @@ import {
   getAccessibleAppIds,
   resolveAppIdFilter,
 } from "@/server/auth/app-access";
-import { createAppMember } from "@/server/repositories/app-members";
 import {
   createApp,
   getAppById,
@@ -45,13 +44,7 @@ export async function createAppWithKey(
     status: input.status,
     clientKey,
     createdBy: actorUserId,
-  });
-
-  await createAppMember({
-    appId: app.id,
-    userId: actorUserId,
-    appRole: "admin",
-    createdBy: actorUserId,
+    organizationId: actorRole === "admin" ? input.organizationId : undefined,
   });
 
   await logAction({

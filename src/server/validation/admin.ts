@@ -31,6 +31,7 @@ export const questionOptionsSchema = z.object({
 });
 
 export const createAppSchema = z.object({
+  organizationId: uuidSchema.optional(),
   name: nonEmptyString.max(120),
   slug: nonEmptyString.max(80).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Slug must be lowercase alphanumeric with hyphens"),
   status: z.enum(APP_STATUSES).default("active"),

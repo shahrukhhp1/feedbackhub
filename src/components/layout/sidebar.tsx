@@ -4,6 +4,7 @@ import type React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Building2,
   ClipboardList,
   FileText,
   Inbox,
@@ -24,6 +25,7 @@ type NavItem = {
   label: string;
   icon: React.ComponentType<{ className?: string }>;
   superadminOnly?: boolean;
+  adminOnly?: boolean;
 };
 
 const navItems: NavItem[] = [
@@ -32,6 +34,7 @@ const navItems: NavItem[] = [
   { href: "/questions", label: "Questions", icon: MessageSquare },
   { href: "/integration", label: "Integration", icon: Plug },
   { href: "/apps", label: "Apps", icon: Smartphone },
+  { href: "/organizations", label: "Organizations", icon: Building2, adminOnly: true },
   { href: "/answers", label: "Answers", icon: ClipboardList },
   { href: "/team", label: "Team", icon: Users, superadminOnly: true },
   { href: "/audit-log", label: "Audit log", icon: ScrollText, superadminOnly: true },
@@ -50,6 +53,7 @@ function NavLinks({
   return (
     <nav className="flex flex-col gap-0.5 p-3">
       {navItems.map((item) => {
+        if (item.adminOnly && role === "viewer") return null;
         if (item.superadminOnly && role !== "superadmin") return null;
         const isActive =
           item.href === "/dashboard"
