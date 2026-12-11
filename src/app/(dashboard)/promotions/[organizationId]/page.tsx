@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { getPromotionWorkspace } from "@/server/services/promotions.service";
-import { PromotionForm } from "../promotion-form";
+import { Button } from "@/components/ui/button";
 import { PublicationButton } from "../publication-button";
 import { getPromotionDashboardUser, listPromotionOrganizations } from "../promotion-access";
 import { PromotionOrganizationSwitcher } from "../organization-switcher";
@@ -26,13 +26,17 @@ export default async function OrganizationPromotionsPage({ params }: {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-semibold">Promotions</h1>
-        <div className="flex flex-wrap gap-4">
+        <div className="flex flex-wrap items-center gap-4">
           {(user.role === "superadmin" || organization.ownerUserId === user.id) && (
             <Link href={`/organizations/${organization.id}/members`} className="text-sm underline">
               Manage members
             </Link>
           )}
-          {apps.length > 0 && <a href="#new-promotion" className="text-sm underline">New promotion</a>}
+          {apps.length > 0 && (
+            <Button asChild>
+              <Link href={`/promotions/${organization.id}/new`}>New promotion</Link>
+            </Button>
+          )}
         </div>
       </div>
       <PromotionOrganizationSwitcher selectedId={organization.id} organizations={organizations} />
@@ -43,7 +47,11 @@ export default async function OrganizationPromotionsPage({ params }: {
             Unpublishing a targeted promotion can reveal a published promotion for the same app and platform that targets all other apps.
           </p>
         )}
-        {items.length === 0 ? <p className="text-sm text-gray-600">No promotions yet.</p> : (
+        {items.length === 0 ? (
+          <p className="text-sm text-gray-600">
+            {apps.length > 0 ? "No promotions yet." : "Assign an app to this organization before creating a promotion."}
+          </p>
+        ) : (
           <ul className="divide-y rounded-md border bg-white">
             {items.map((item) => (
               <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
@@ -66,13 +74,6 @@ export default async function OrganizationPromotionsPage({ params }: {
               </li>
             ))}
           </ul>
-        )}
-      </section>
-      <section id="new-promotion">
-        {apps.length > 0 ? (
-          <PromotionForm key={organization.id} organizationId={organization.id} apps={apps} />
-        ) : (
-          <p className="text-sm text-gray-600">This organization needs an app before you can create a promotion.</p>
         )}
       </section>
     </div>

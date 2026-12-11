@@ -27,7 +27,7 @@ Removing VIP preserves existing organizations and apps. An admin at or above eit
 
 ## Organization admins
 
-An owner or superadmin can add an existing active global admin by email from **Organizations → select the organization → Manage members**. Members can select that organization from the **Promotions** page and manage its promotions. Open a promotion in the list to edit it. Edits to published promotions appear in the client catalog. Membership grants no app creation, app assignment, member management, or app feedback access. Joining another organization uses none of the member’s quota. Disabled accounts and accounts outside the global admin role cannot use delegated access.
+An owner or superadmin can add an existing active global admin by email from **Organizations → select the organization → Manage members**. Members can select that organization from the **Promotions** page and manage its promotions. Choose **New promotion** to create a draft, or open a promotion in the list to edit it. Edits to published promotions appear in the client catalog. Membership grants no app creation, app assignment, member management, or app feedback access. Joining another organization uses none of the member’s quota. Disabled accounts and accounts outside the global admin role cannot use delegated access.
 
 The add-member forms suggest emails from shared apps and organizations after two characters. Superadmins can search all accounts. Suggestions use current memberships, and the email field also accepts addresses typed directly. Each form still checks eligibility before adding a member.
 

@@ -30,8 +30,7 @@ export function PromotionForm({ organizationId, apps, promotion }: {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = event.currentTarget;
-    const data = new FormData(form);
+    const data = new FormData(event.currentTarget);
     setPending(true);
     setNotice("");
     setError("");
@@ -50,10 +49,7 @@ export function PromotionForm({ organizationId, apps, promotion }: {
         setNotice("Promotion saved.");
       } else {
         await adminApi.createPromotionDraft(organizationId, input);
-        form.reset();
-        setPromotedAppId("");
-        setAudienceAppId("");
-        setNotice("Promotion draft created.");
+        router.replace(`/promotions/${organizationId}`);
       }
       router.refresh();
     } catch (error) {
@@ -68,7 +64,7 @@ export function PromotionForm({ organizationId, apps, promotion }: {
   return (
     <form onSubmit={submit} className="rounded-lg border bg-white p-5">
       <fieldset disabled={pending} className="space-y-4">
-        <legend className="font-semibold">{promotion ? "Promotion details" : "New promotion"}</legend>
+        <legend className="font-semibold">Promotion details</legend>
         {promotion?.isPublished && (
           <p className="text-sm text-gray-600">This promotion is published. Saved changes appear in the client catalog.</p>
         )}
