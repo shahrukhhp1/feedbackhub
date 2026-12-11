@@ -1,6 +1,8 @@
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, eq, exists, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { getDb } from "@/server/db";
-import { user } from "@/server/db/schema";
+import { appMembers, organizationMembers, organizations, user } from "@/server/db/schema";
+import { canAccessOrganizationPromotions } from "./organizations";
 import type { Role } from "@/shared/constants";
 
 export type User = typeof user.$inferSelect;
@@ -83,4 +85,33 @@ export async function updateAdminVip(id: string, isVip: boolean): Promise<User |
     .where(and(eq(user.id, id), eq(user.role, "admin")))
     .returning();
   return updated;
+}
+
+export async function listMemberEmailSuggestions(prefix: string, actorUserId: string, actorRole: Role) {
+  const db = getDb();
+  const ownApp = alias(appMembers, "own_app_membership");
+  const sharedApp = db.select({ one: sql`1` }).from(appMembers)
+    .innerJoin(ownApp, and(eq(ownApp.appId, appMembers.appId), eq(ownApp.userId, actorUserId)))
+    .where(eq(appMembers.userId, user.id));
+
+  const sharedOrganization = db.select({ one: sql`1` }).from(organizations)
+    .where(and(
+      canAccessOrganizationPromotions(actorUserId),
+      or(
+        eq(organizations.ownerUserId, user.id),
+        exists(db.select({ one: sql`1` }).from(organizationMembers).where(and(
+          eq(organizationMembers.organizationId, organizations.id),
+          eq(organizationMembers.userId, user.id),
+        ))),
+      ),
+    ));
+
+  const contactScope = actorRole === "superadmin" ? undefined : and(
+    ne(user.id, actorUserId),
+    or(exists(sharedApp), actorRole === "admin" ? exists(sharedOrganization) : undefined),
+  );
+
+  return db.select({ email: user.email }).from(user)
+    .where(and(sql`starts_with(lower(${user.email}), ${prefix.toLowerCase()})`, contactScope))
+    .orderBy(asc(user.email)).limit(8);
 }

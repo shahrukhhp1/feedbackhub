@@ -23,7 +23,7 @@ export default async function OrganizationsPage() {
         <ul aria-label="Existing organizations" className="flex flex-wrap gap-2">
           {organizations.map((organization) => (
             <li key={organization.id} className="rounded-md border bg-white px-3 py-1 text-sm">
-              <Link className="underline" href={`/organizations/${organization.id}/promotions`}>
+              <Link className="underline" href={`/promotions/${organization.id}`}>
                 {organization.name}
               </Link>
             </li>

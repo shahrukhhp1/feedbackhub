@@ -90,6 +90,12 @@ export const adminApi = {
       body: JSON.stringify(data),
     }),
 
+  editPromotion: (organizationId: string, promotionId: string, data: PromotionDetailsInput) =>
+    adminFetch<{ id: string; isPublished: boolean }>(
+      `/api/admin/organizations/${organizationId}/promotions/${promotionId}`,
+      { method: "PATCH", body: JSON.stringify(data) },
+    ),
+
   setPromotionPublication: (organizationId: string, promotionId: string, isPublished: boolean) =>
     adminFetch<{ id: string; isPublished: boolean }>(
       `/api/admin/organizations/${organizationId}/promotions/${promotionId}/publication`,
@@ -135,6 +141,9 @@ export const adminApi = {
 
   listAppMembers: (appId: string) =>
     adminFetch<AppMembersResponse>(`/api/admin/apps/${appId}/members`),
+
+  listMemberEmailSuggestions: (q: string, signal: AbortSignal) =>
+    adminFetch<{ items: Array<{ email: string }> }>(`/api/admin/member-email-suggestions${qs({ q })}`, { signal }),
 
   addAppMember: (appId: string, data: { email: string; appRole: AppMemberRole }) =>
     adminFetch<AppMember>(`/api/admin/apps/${appId}/members`, {

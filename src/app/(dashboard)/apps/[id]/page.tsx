@@ -29,6 +29,7 @@ import {
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { CopyableText } from "@/components/shared/copyable-text";
+import { MemberEmailInput } from "@/components/shared/member-email-input";
 import { ErrorState, LoadingState } from "@/components/shared/page-states";
 
 export default function AppDetailPage() {
@@ -348,11 +349,10 @@ export default function AppDetailPage() {
           <div className="space-y-4 py-2">
             <div className="space-y-2">
               <Label htmlFor="member-email">Email</Label>
-              <Input
+              <MemberEmailInput
                 id="member-email"
-                type="email"
                 value={memberEmail}
-                onChange={(e) => setMemberEmail(e.target.value)}
+                onChange={setMemberEmail}
                 placeholder="user@company.com"
               />
             </div>

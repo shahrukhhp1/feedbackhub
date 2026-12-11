@@ -5,6 +5,7 @@ import {
   getOrganizationPromotionWorkspace,
   insertPromotionDraft,
   listEligiblePromotions,
+  updatePromotionDetails,
   updatePromotionPublication,
 } from "@/server/repositories/promotions";
 import { logAction } from "@/server/services/audit.service";
@@ -20,8 +21,8 @@ export function promotionDraftSchema() {
   });
 }
 
-export function getPromotionWorkspace(organizationId: string, actor: PromotionActor) {
-  return getOrganizationPromotionWorkspace(organizationId, actor.role === "superadmin" ? undefined : actor.id);
+export function getPromotionWorkspace(organizationId: string, actor: PromotionActor, promotionId?: string) {
+  return getOrganizationPromotionWorkspace(organizationId, actor.role === "superadmin" ? undefined : actor.id, promotionId);
 }
 
 export async function createPromotionDraft(
@@ -44,6 +45,27 @@ export async function createPromotionDraft(
     ipAddress,
   });
   return draft;
+}
+
+export async function editPromotion(
+  organizationId: string,
+  promotionId: string,
+  input: PromotionDetailsInput,
+  actor: PromotionActor,
+  ipAddress: string,
+) {
+  const promotion = await updatePromotionDetails(
+    organizationId, promotionId, input, actor.role === "superadmin" ? undefined : actor.id,
+  );
+  await logAction({
+    actorUserId: actor.id,
+    action: "promotion.updated",
+    entityType: "promotion",
+    entityId: promotion.id,
+    metadata: { organizationId },
+    ipAddress,
+  });
+  return promotion;
 }
 
 export async function setPromotionPublication(

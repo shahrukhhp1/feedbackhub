@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { MemberEmailInput } from "@/components/shared/member-email-input";
 import { Label } from "@/components/ui/label";
 import { adminApi } from "@/lib/admin-api";
 
@@ -35,8 +35,8 @@ export function AddOrganizationMemberForm({ organizationId }: { organizationId: 
     <form className="space-y-2" onSubmit={submit}>
       <Label htmlFor="member-email">Existing admin email</Label>
       <div className="flex flex-wrap gap-2">
-        <Input id="member-email" type="email" className="w-full sm:w-80"
-          value={email} onChange={(event) => setEmail(event.target.value)} required maxLength={320} disabled={pending} />
+        <MemberEmailInput id="member-email" className="w-full sm:w-80"
+          value={email} onChange={setEmail} required maxLength={320} disabled={pending} />
         <Button type="submit" disabled={pending || !email.trim()}>Add admin</Button>
       </div>
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}

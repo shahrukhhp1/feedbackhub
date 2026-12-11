@@ -6,17 +6,24 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { adminApi } from "@/lib/admin-api";
-import { promotionPlatformSchema } from "@/server/validation/promotions";
+import { promotionPlatformSchema, type PromotionDetailsInput } from "@/server/validation/promotions";
 
 type AppOption = { id: string; name: string; slug: string };
 
-export function PromotionForm({ organizationId, apps }: {
+type EditablePromotion = Omit<PromotionDetailsInput, "platform"> & {
+  id: string;
+  platform: string;
+  isPublished: boolean;
+};
+
+export function PromotionForm({ organizationId, apps, promotion }: {
   organizationId: string;
   apps: AppOption[];
+  promotion?: EditablePromotion;
 }) {
   const router = useRouter();
-  const [promotedAppId, setPromotedAppId] = useState("");
-  const [audienceAppId, setAudienceAppId] = useState("");
+  const [promotedAppId, setPromotedAppId] = useState(promotion?.promotedAppId ?? "");
+  const [audienceAppId, setAudienceAppId] = useState(promotion?.audienceAppId ?? "");
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -29,7 +36,7 @@ export function PromotionForm({ organizationId, apps }: {
     setNotice("");
     setError("");
     try {
-      await adminApi.createPromotionDraft(organizationId, {
+      const input: PromotionDetailsInput = {
         promotedAppId,
         audienceAppId: audienceAppId || null,
         platform: promotionPlatformSchema.parse(data.get("platform")),
@@ -37,14 +44,20 @@ export function PromotionForm({ organizationId, apps }: {
         iconUrl: String(data.get("iconUrl") ?? "").trim() || null,
         imageUrl: String(data.get("imageUrl") ?? "").trim() || null,
         text: String(data.get("text") ?? "").trim() || null,
-      });
-      form.reset();
-      setPromotedAppId("");
-      setAudienceAppId("");
-      setNotice("Promotion draft created.");
+      };
+      if (promotion) {
+        await adminApi.editPromotion(organizationId, promotion.id, input);
+        setNotice("Promotion saved.");
+      } else {
+        await adminApi.createPromotionDraft(organizationId, input);
+        form.reset();
+        setPromotedAppId("");
+        setAudienceAppId("");
+        setNotice("Promotion draft created.");
+      }
       router.refresh();
     } catch (error) {
-      setError(error instanceof Error ? error.message : "Could not create the promotion.");
+      setError(error instanceof Error ? error.message : "Could not save the promotion.");
     } finally {
       setPending(false);
     }
@@ -55,7 +68,10 @@ export function PromotionForm({ organizationId, apps }: {
   return (
     <form onSubmit={submit} className="rounded-lg border bg-white p-5">
       <fieldset disabled={pending} className="space-y-4">
-        <legend className="font-semibold">New promotion</legend>
+        <legend className="font-semibold">{promotion ? "Promotion details" : "New promotion"}</legend>
+        {promotion?.isPublished && (
+          <p className="text-sm text-gray-600">This promotion is published. Saved changes appear in the client catalog.</p>
+        )}
         <p className="text-sm text-gray-600">
           Use the app’s store listing for Android or iOS. Web destinations and artwork require approved HTTPS hosts.
         </p>
@@ -84,7 +100,7 @@ export function PromotionForm({ organizationId, apps }: {
           </div>
           <div className="space-y-2">
             <Label htmlFor="platform">Platform</Label>
-            <select id="platform" name="platform" className={selectClass} defaultValue="android">
+            <select id="platform" name="platform" className={selectClass} defaultValue={promotion?.platform ?? "android"}>
               <option value="android">Android</option>
               <option value="ios">iOS</option>
               <option value="web">Web</option>
@@ -92,12 +108,12 @@ export function PromotionForm({ organizationId, apps }: {
           </div>
           <div className="space-y-2">
             <Label htmlFor="store-url">Store or website URL</Label>
-            <Input id="store-url" name="storeUrl" type="url" maxLength={2048} required />
+            <Input id="store-url" name="storeUrl" type="url" maxLength={2048} defaultValue={promotion?.storeUrl} required />
           </div>
           <div className="space-y-2">
             <Label htmlFor="icon-url">Icon URL (optional)</Label>
             <Input
-              id="icon-url" name="iconUrl" type="url" maxLength={2048}
+              id="icon-url" name="iconUrl" type="url" maxLength={2048} defaultValue={promotion?.iconUrl ?? ""}
               placeholder="https://play-lh.googleusercontent.com/…"
               aria-describedby="icon-url-help"
             />
@@ -108,7 +124,7 @@ export function PromotionForm({ organizationId, apps }: {
           <div className="space-y-2">
             <Label htmlFor="image-url">Image URL (optional)</Label>
             <Input
-              id="image-url" name="imageUrl" type="url" maxLength={2048}
+              id="image-url" name="imageUrl" type="url" maxLength={2048} defaultValue={promotion?.imageUrl ?? ""}
               placeholder="https://play-lh.googleusercontent.com/…"
               aria-describedby="image-url-help"
             />
@@ -125,9 +141,9 @@ export function PromotionForm({ organizationId, apps }: {
         </div>
         <div className="space-y-2">
           <Label htmlFor="promotion-text">Promotional text (optional)</Label>
-          <textarea id="promotion-text" name="text" className={selectClass} rows={3} maxLength={500} />
+          <textarea id="promotion-text" name="text" className={selectClass} rows={3} maxLength={500} defaultValue={promotion?.text ?? ""} />
         </div>
-        <Button type="submit" disabled={!promotedAppId}>{pending ? "Saving…" : "Create draft"}</Button>
+        <Button type="submit" disabled={!promotedAppId}>{pending ? "Saving…" : promotion ? "Save changes" : "Create draft"}</Button>
       </fieldset>
       {error && <p role="alert" className="mt-3 text-sm text-red-600">{error}</p>}
       <p role="status" className="text-sm">{notice}</p>

@@ -1,5 +1,6 @@
-import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, type SQL } from "drizzle-orm";
+import { and, asc, desc, DrizzleQueryError, eq, inArray, isNotNull, isNull, ne, or, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
+import postgres from "postgres";
 import { ApiError } from "@/server/api/errors";
 import { getDb, type Database } from "@/server/db";
 import { apps, organizations, promotions } from "@/server/db/schema";
@@ -28,7 +29,11 @@ async function lockPromotionOrganization(
   return allowed !== undefined;
 }
 
-export async function getOrganizationPromotionWorkspace(organizationId: string, actorUserId?: string) {
+export async function getOrganizationPromotionWorkspace(
+  organizationId: string,
+  actorUserId?: string,
+  promotionId?: string,
+) {
   const db = getDb();
   const scope = organizationScope(organizationId, actorUserId);
   const [organization] = await db.select({ id: organizations.id, name: organizations.name, ownerUserId: organizations.ownerUserId })
@@ -45,10 +50,30 @@ export async function getOrganizationPromotionWorkspace(organizationId: string, 
       audienceAppId: promotions.audienceAppId,
       platform: promotions.platform,
       isPublished: promotions.isPublished,
+      storeUrl: promotions.storeUrl,
+      iconUrl: promotions.iconUrl,
+      imageUrl: promotions.imageUrl,
+      text: promotions.text,
     }).from(promotions).innerJoin(organizations, eq(organizations.id, promotions.organizationId))
-      .where(scope).orderBy(desc(promotions.createdAt), asc(promotions.id)),
+      .where(and(scope, promotionId === undefined ? undefined : eq(promotions.id, promotionId)))
+      .orderBy(desc(promotions.createdAt), asc(promotions.id)),
   ]);
   return { organization, apps: organizationApps, items };
+}
+
+async function lockPromotionApps(
+  tx: Parameters<Parameters<Database["transaction"]>[0]>[0],
+  organizationId: string,
+  input: PromotionDetailsInput,
+) {
+  const appIds = [input.promotedAppId];
+  if (input.audienceAppId !== null) appIds.push(input.audienceAppId);
+  const selectedApps = await tx.select({ id: apps.id }).from(apps)
+    .where(and(eq(apps.organizationId, organizationId), inArray(apps.id, appIds)))
+    .orderBy(asc(apps.id)).for("key share");
+  if (selectedApps.length !== appIds.length) {
+    throw ApiError.validation("Choose apps assigned to this organization");
+  }
 }
 
 export async function insertPromotionDraft(
@@ -61,14 +86,7 @@ export async function insertPromotionDraft(
       throw ApiError.notFound("Organization not found");
     }
 
-    const appIds = [input.promotedAppId];
-    if (input.audienceAppId !== null) appIds.push(input.audienceAppId);
-    const selectedApps = await tx.select({ id: apps.id }).from(apps)
-      .where(and(eq(apps.organizationId, organizationId), inArray(apps.id, appIds)))
-      .orderBy(asc(apps.id)).for("key share");
-    if (selectedApps.length !== appIds.length) {
-      throw ApiError.validation("Choose apps assigned to this organization");
-    }
+    await lockPromotionApps(tx, organizationId, input);
 
     const [draft] = await tx.insert(promotions).values({
       ...input,
@@ -80,6 +98,35 @@ export async function insertPromotionDraft(
     }
     return draft;
   });
+}
+
+export async function updatePromotionDetails(
+  organizationId: string,
+  promotionId: string,
+  input: PromotionDetailsInput,
+  actorUserId?: string,
+) {
+  try {
+    return await getDb().transaction(async (tx) => {
+      if (!(await lockPromotionOrganization(tx, organizationId, actorUserId))) {
+        throw ApiError.notFound("Promotion not found");
+      }
+
+      await lockPromotionApps(tx, organizationId, input);
+      const [updated] = await tx.update(promotions).set(input)
+        .where(and(eq(promotions.organizationId, organizationId), eq(promotions.id, promotionId)))
+        .returning({ id: promotions.id, isPublished: promotions.isPublished });
+      if (!updated) throw ApiError.notFound("Promotion not found");
+      return updated;
+    });
+  } catch (error) {
+    const cause = error instanceof DrizzleQueryError ? error.cause : error;
+    if (cause instanceof postgres.PostgresError && cause.code === "23505" &&
+        (cause.constraint_name === "promotions_general_unique" || cause.constraint_name === "promotions_targeted_unique")) {
+      throw ApiError.conflict("A promotion for this app, platform, and audience already exists");
+    }
+    throw error;
+  }
 }
 
 export async function updatePromotionPublication(
