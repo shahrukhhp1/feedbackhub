@@ -96,11 +96,31 @@ export function PromotionForm({ organizationId, apps }: {
           </div>
           <div className="space-y-2">
             <Label htmlFor="icon-url">Icon URL (optional)</Label>
-            <Input id="icon-url" name="iconUrl" type="url" maxLength={2048} />
+            <Input
+              id="icon-url" name="iconUrl" type="url" maxLength={2048}
+              placeholder="https://play-lh.googleusercontent.com/…"
+              aria-describedby="icon-url-help"
+            />
+            <p id="icon-url-help" className="text-sm text-gray-600">
+              Right-click your app icon on Google Play and choose Copy image address.
+            </p>
           </div>
           <div className="space-y-2">
             <Label htmlFor="image-url">Image URL (optional)</Label>
-            <Input id="image-url" name="imageUrl" type="url" maxLength={2048} />
+            <Input
+              id="image-url" name="imageUrl" type="url" maxLength={2048}
+              placeholder="https://play-lh.googleusercontent.com/…"
+              aria-describedby="image-url-help"
+            />
+            <p id="image-url-help" className="text-sm text-gray-600">
+              Copy the image address of a Google Play screenshot or use another approved HTTPS image host.
+            </p>
+          </div>
+          <div className="sm:col-span-2">
+            <p className="text-sm text-gray-600">
+              To use Google Play artwork, add <code>play-lh.googleusercontent.com</code> to{" "}
+              <code>PROMOTION_ARTWORK_HOSTS</code> on the server.
+            </p>
           </div>
         </div>
         <div className="space-y-2">
