@@ -86,6 +86,24 @@ export default function IntegrationPage() {
   const syncCurl = `curl "${syncUrl}" \\
   -H "Authorization: Bearer ${EXAMPLE_TOKEN}"`;
 
+  const promotionsUrl = `${baseUrl}/api/v1/promotions`;
+  const promotionsCurl = `curl "${promotionsUrl}" \\
+  -H "Authorization: Bearer ${EXAMPLE_TOKEN}"`;
+  const promotionsResponse = {
+    items: [
+      {
+        appId: "00000000-0000-4000-8000-000000000002",
+        name: "Puzzle",
+        storeUrl: integrationKind === "web"
+          ? "https://publisher.example.com/puzzle"
+          : "https://apps.apple.com/us/app/puzzle/id123456789",
+        iconUrl: null,
+        imageUrl: null,
+        text: "Play a new puzzle every day.",
+      },
+    ],
+  };
+
   const answerBody = {
     questionId: EXAMPLE_QUESTION_ID,
     answer: 5,
@@ -307,6 +325,36 @@ export default function IntegrationPage() {
           response={feedbackResponse}
           curl={feedbackCurl}
         />
+      </section>
+
+      <section className="space-y-3" id="promotions">
+        <h2 className="text-base font-semibold text-gray-900">5. Load promotions</h2>
+        <p className="text-sm text-gray-600">
+          Fetch when the user opens More Apps &amp; Games or an equivalent screen. Use the
+          installation token from step 1. The server uses the app and platform stored at
+          registration and accepts no query parameters.{" "}
+          {integrationKind === "web"
+            ? 'Register website installations with platform "web".'
+            : 'Register with platform "ios" or "android" as appropriate.'}
+        </p>
+        <ApiRequestBlock
+          method="GET"
+          url={promotionsUrl}
+          headers={[{ name: "Authorization", value: `Bearer ${EXAMPLE_TOKEN}` }]}
+          response={promotionsResponse}
+          curl={promotionsCurl}
+        />
+        <p className="text-sm text-gray-600">
+          The receiving app needs to belong to an organization with a published promotion
+          that matches its audience and platform. An empty <code>items</code> array means
+          there are no eligible cards. If an existing installation has no supported platform,
+          re-register with the correct platform and replace the stored token.
+        </p>
+        <p className="text-sm text-gray-600">
+          Display the name and any text or artwork provided. Open <code>storeUrl</code> when
+          the user selects a card, and fetch again when they reopen the screen to pick up
+          publication changes.
+        </p>
       </section>
 
       <p className="text-xs text-gray-500">
