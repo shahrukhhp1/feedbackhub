@@ -2,6 +2,7 @@ import { z } from "zod";
 
 export const promotionPlatformSchema = z.enum(["android", "ios", "web"]);
 export type PromotionPlatform = z.infer<typeof promotionPlatformSchema>;
+export const promotionDraftPlatformSchema = z.enum([...promotionPlatformSchema.options, "all"]);
 
 export const organizationNameSchema = z.object({
   name: z.string().trim().min(1).max(60),
@@ -22,17 +23,17 @@ function parseHttpsUrl(value: string): URL | undefined {
   }
 }
 
-export function promotionDetailsSchema() {
-  const httpsUrl = z.string().trim().max(2048)
-    .refine((value) => parseHttpsUrl(value) !== undefined, "Use a valid HTTPS URL");
+export const promotionUrlSchema = z.string().trim().max(2048)
+  .refine((value) => parseHttpsUrl(value) !== undefined, "Use a valid HTTPS URL");
 
+export function promotionDetailsSchema() {
   return z.object({
     promotedAppId: z.uuid(),
     audienceAppId: z.uuid().nullable(),
-    platform: promotionPlatformSchema,
-    storeUrl: httpsUrl,
-    iconUrl: httpsUrl.nullable(),
-    imageUrl: httpsUrl.nullable(),
+    platform: promotionDraftPlatformSchema,
+    storeUrl: promotionUrlSchema,
+    iconUrl: promotionUrlSchema.nullable(),
+    imageUrl: promotionUrlSchema.nullable(),
     text: z.string().trim().min(1).max(500).nullable(),
   }).strict().superRefine((promotion, context) => {
     if (promotion.audienceAppId === promotion.promotedAppId) {

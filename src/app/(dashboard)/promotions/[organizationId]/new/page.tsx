@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import { getPromotionWorkspace } from "@/server/services/promotions.service";
@@ -20,9 +22,11 @@ export default async function NewPromotionPage({ params }: {
 
   return (
     <div className="space-y-6">
-      <Link href={listPath} className="text-sm underline">
-        Back to {organization.name} promotions
-      </Link>
+      <Button asChild variant="outline" size="icon">
+        <Link href={listPath} aria-label="Back to promotions">
+          <ArrowLeft aria-hidden />
+        </Link>
+      </Button>
       <h1 className="text-2xl font-semibold">New promotion</h1>
       <PromotionForm organizationId={organization.id} apps={apps} />
     </div>

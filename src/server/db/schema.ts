@@ -151,7 +151,6 @@ export const promotions = pgTable(
       columns: [table.organizationId, table.audienceAppId],
       foreignColumns: [apps.organizationId, apps.id],
     }).onDelete("restrict").onUpdate("restrict"),
-    check("promotions_platform_check", sql`${table.platform} IN ('android', 'ios', 'web')`),
     check("promotions_no_self_target", sql`${table.audienceAppId} <> ${table.promotedAppId}`),
     index("promotions_catalog_idx").on(table.organizationId, table.platform, table.isPublished),
     uniqueIndex("promotions_general_unique")

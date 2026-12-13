@@ -1,6 +1,9 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { DashboardShell } from "@/components/layout/dashboard-shell";
 import { getSession } from "@/server/auth/session";
+
+export const metadata: Metadata = { robots: { index: false } };
 
 export const dynamic = "force-dynamic";
 

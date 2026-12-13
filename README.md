@@ -2,6 +2,8 @@
 
 Feedback Hub is a Next.js application for collecting mobile app feedback, managing remote survey questions, and operating an admin inbox for replies. Mobile clients use a bearer-token API under `/api/v1`; administrators use a web dashboard with session-based authentication.
 
+The public home page, `/features`, and `/developers` are available without signing in. The sitemap uses `APP_BASE_URL` for public page URLs.
+
 ## Prerequisites
 
 - **Node.js** — use 22.x to match the checked-in workflows
@@ -81,7 +83,7 @@ Open [http://localhost:3000](http://localhost:3000). Sign in with `SUPERADMIN_EM
 
 Application environment validation runs when `getEnv()` is first used. `DATABASE_URL`, `APP_BASE_URL`, and `AUTH_SECRET` must be supplied; `NODE_ENV` and `LOG_LEVEL` have defaults. CLI scripts read their own required variables.
 
-Promotion artwork and destination URLs accept any HTTPS hostname.
+Promotion artwork and destination URLs accept any HTTPS hostname. Choose **All** on a promotion to use the same card and destination URL on Android, iOS, and web.
 
 See `.env.example` for a template. Never commit real secrets.
 

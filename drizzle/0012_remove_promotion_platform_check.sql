@@ -1,0 +1,1 @@
+ALTER TABLE "promotions" DROP CONSTRAINT "promotions_platform_check";

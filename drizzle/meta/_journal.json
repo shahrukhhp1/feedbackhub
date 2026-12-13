@@ -85,6 +85,13 @@
       "when": 1797136127267,
       "tag": "0011_organization_member_roles",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797142118341,
+      "tag": "0012_remove_promotion_platform_check",
+      "breakpoints": true
     }
   ]
 }

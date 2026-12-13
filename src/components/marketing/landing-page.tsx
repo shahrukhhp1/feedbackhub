@@ -52,6 +52,27 @@ const features = [
   },
 ];
 
+export function FeatureList({ heading: Heading = "h2" }: { heading?: "h2" | "h3" }) {
+  return (
+    <ul className="mt-12 grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
+      {features.map((feature) => {
+        const Icon = feature.icon;
+        return (
+          <li key={feature.title} className="rounded-xl border border-gray-200 p-6">
+            <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+              <Icon className="h-5 w-5" aria-hidden />
+            </div>
+            <Heading className="text-lg font-semibold text-gray-900">{feature.title}</Heading>
+            <p className="mt-2 text-sm leading-relaxed text-gray-600">
+              {feature.description}
+            </p>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 export function LandingPage() {
   return (
     <div className="min-h-screen bg-white text-gray-900">
@@ -67,15 +88,15 @@ export function LandingPage() {
             className="flex items-center gap-6 text-sm text-gray-600 sm:gap-8"
             aria-label="Primary"
           >
-            <a href="#features" className="hidden hover:text-gray-900 sm:inline">
+            <Link href="/features" className="hover:text-gray-900">
               Features
-            </a>
+            </Link>
             <a href="#how-it-works" className="hidden hover:text-gray-900 md:inline">
               How it works
             </a>
-            <a href="#for-developers" className="hidden hover:text-gray-900 lg:inline">
+            <Link href="/developers" className="hover:text-gray-900">
               Developers
-            </a>
+            </Link>
             <Link href="/login" className="font-medium text-gray-900 hover:text-blue-700">
               Sign in
             </Link>
@@ -116,22 +137,7 @@ export function LandingPage() {
                 Feedback Hub features
               </h2>
             </div>
-            <ul className="mt-12 grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
-              {features.map((feature) => {
-                const Icon = feature.icon;
-                return (
-                  <li key={feature.title} className="rounded-xl border border-gray-200 p-6">
-                    <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
-                      <Icon className="h-5 w-5" aria-hidden />
-                    </div>
-                    <h3 className="text-lg font-semibold text-gray-900">{feature.title}</h3>
-                    <p className="mt-2 text-sm leading-relaxed text-gray-600">
-                      {feature.description}
-                    </p>
-                  </li>
-                );
-              })}
-            </ul>
+            <FeatureList heading="h3" />
           </div>
         </section>
 
@@ -178,9 +184,9 @@ export function LandingPage() {
                   Sign in and open Integration for curl examples covering registration, sync,
                   survey answers, feedback conversations, and promotions.
                 </p>
-                <ul className="mt-6 space-y-2 text-sm text-gray-600">
-                  <li>• OpenAPI spec and mobile integration guide in the repo</li>
-                </ul>
+                <Link href="/developers" className="mt-5 inline-block font-medium text-blue-700 hover:underline">
+                  Read the public integration guide
+                </Link>
               </div>
             </div>
           </div>

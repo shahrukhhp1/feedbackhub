@@ -44,7 +44,7 @@ export default async function OrganizationPromotionsPage({ params }: {
         <h2 id="promotion-list" className="text-lg font-medium">All promotions</h2>
         {items.some((item) => item.audienceAppId !== null) && (
           <p className="text-sm text-gray-600">
-            Unpublishing a targeted promotion can reveal a published promotion for the same app and platform that targets all other apps.
+            Unpublishing a targeted promotion can reveal a another published promotion for the same app that targets all other apps.
           </p>
         )}
         {items.length === 0 ? (
@@ -60,7 +60,7 @@ export default async function OrganizationPromotionsPage({ params }: {
                     {appNames.get(item.promotedAppId) ?? item.promotedAppId}
                   </Link>
                   <p className="text-gray-600">
-                    {item.platform} · {item.audienceAppId === null
+                    {item.platform === "all" ? "All" : item.platform} · {item.audienceAppId === null
                       ? "All other apps"
                       : (appNames.get(item.audienceAppId) ?? item.audienceAppId)}
                   </p>

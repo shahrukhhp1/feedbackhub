@@ -5,10 +5,11 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { adminApi } from "@/lib/admin-api";
 
-export function PublicationButton({ organizationId, promotionId, isPublished }: {
+export function PublicationButton({ organizationId, promotionId, isPublished, disablePublish = false }: {
   organizationId: string;
   promotionId: string;
   isPublished: boolean;
+  disablePublish?: boolean;
 }) {
   const router = useRouter();
   const [published, setPublished] = useState(isPublished);
@@ -32,9 +33,10 @@ export function PublicationButton({ organizationId, promotionId, isPublished }: 
   return (
     <div className="flex flex-wrap items-center gap-2">
       <span role="status">{published ? "Published" : "Draft"}</span>
-      <Button variant="outline" size="sm" onClick={togglePublication} disabled={pending}>
+      <Button type="button" variant="outline" size="sm" onClick={togglePublication} disabled={pending || (!published && disablePublish)}>
         {published ? "Unpublish" : "Publish"}
       </Button>
+      {!published && disablePublish && <p className="text-sm text-gray-600">Save changes before publishing.</p>}
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
     </div>
   );

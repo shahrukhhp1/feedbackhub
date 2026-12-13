@@ -178,11 +178,15 @@ export async function listEligiblePromotions(receivingAppId: string, platform: P
       eq(receiver.status, "active"),
       eq(destination.status, "active"),
       ne(destination.id, receiver.id),
-      eq(promotions.platform, platform),
+      inArray(promotions.platform, [platform, "all"]),
       eq(promotions.isPublished, true),
       or(isNull(promotions.audienceAppId), eq(promotions.audienceAppId, receiver.id)),
     ))
-    .orderBy(asc(destination.id), desc(isNotNull(promotions.audienceAppId)))
+    .orderBy(
+      asc(destination.id),
+      desc(isNotNull(promotions.audienceAppId)),
+      desc(eq(promotions.platform, platform)),
+    )
     .as("eligible_promotions");
 
   return db.select().from(eligible).orderBy(asc(eligible.name), asc(eligible.appId));
