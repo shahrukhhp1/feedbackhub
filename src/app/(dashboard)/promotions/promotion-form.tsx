@@ -69,7 +69,7 @@ export function PromotionForm({ organizationId, apps, promotion }: {
           <p className="text-sm text-gray-600">This promotion is published. Saved changes appear in the client catalog.</p>
         )}
         <p className="text-sm text-gray-600">
-          Use the app’s store listing for Android or iOS. Web destinations and artwork require approved HTTPS hosts.
+          Use HTTPS links for the destination and any artwork.
         </p>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2">
@@ -125,13 +125,7 @@ export function PromotionForm({ organizationId, apps, promotion }: {
               aria-describedby="image-url-help"
             />
             <p id="image-url-help" className="text-sm text-gray-600">
-              Copy the image address of a Google Play screenshot or use another approved HTTPS image host.
-            </p>
-          </div>
-          <div className="sm:col-span-2">
-            <p className="text-sm text-gray-600">
-              To use Google Play artwork, add <code>play-lh.googleusercontent.com</code> to{" "}
-              <code>PROMOTION_ARTWORK_HOSTS</code> on the server.
+              Copy the image address of a Google Play screenshot or use any HTTPS image URL.
             </p>
           </div>
         </div>

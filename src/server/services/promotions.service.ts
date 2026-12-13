@@ -1,6 +1,5 @@
 import "server-only";
 
-import { getEnv } from "@/server/env";
 import {
   getOrganizationPromotionWorkspace,
   insertPromotionDraft,
@@ -14,11 +13,7 @@ import { promotionDetailsSchema, promotionPlatformSchema, type PromotionDetailsI
 type PromotionActor = { id: string; role: string };
 
 export function promotionDraftSchema() {
-  const env = getEnv();
-  return promotionDetailsSchema({
-    artwork: new Set(env.PROMOTION_ARTWORK_HOSTS),
-    websites: new Set(env.PROMOTION_WEBSITE_HOSTS),
-  });
+  return promotionDetailsSchema();
 }
 
 export function getPromotionWorkspace(organizationId: string, actor: PromotionActor, promotionId?: string) {

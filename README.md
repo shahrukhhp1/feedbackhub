@@ -73,8 +73,6 @@ Open [http://localhost:3000](http://localhost:3000). Sign in with `SUPERADMIN_EM
 | `COOKIE_SECURE` | Set to `true` when serving HTTPS; defaults to `false` independently of `NODE_ENV` |
 | `AUTH_TRUSTED_ORIGINS` | Additional trusted admin auth origins, comma-separated; base URL and its alternate www origin are included automatically (except localhost) |
 | `CORS_ALLOWED_ORIGINS` | Parsed but currently unused by client API CORS; does not enforce an allowlist |
-| `PROMOTION_ARTWORK_HOSTS` | Comma-separated HTTPS hostnames approved for promotion icons and images |
-| `PROMOTION_WEBSITE_HOSTS` | Comma-separated HTTPS hostnames approved for web promotion destinations |
 | `SMTP_HOST` | SMTP server hostname for signup and password reset emails |
 | `SMTP_PORT` | Defaults to 587 (STARTTLS). Port 465 uses implicit TLS. |
 | `SMTP_USER` | SMTP username |
@@ -82,6 +80,8 @@ Open [http://localhost:3000](http://localhost:3000). Sign in with `SUPERADMIN_EM
 | `SMTP_FROM` | From address for outbound email |
 
 Application environment validation runs when `getEnv()` is first used. `DATABASE_URL`, `APP_BASE_URL`, and `AUTH_SECRET` must be supplied; `NODE_ENV` and `LOG_LEVEL` have defaults. CLI scripts read their own required variables.
+
+Promotion artwork and destination URLs accept any HTTPS hostname.
 
 See `.env.example` for a template. Never commit real secrets.
 
