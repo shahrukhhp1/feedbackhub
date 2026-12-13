@@ -37,6 +37,7 @@ Routes parse and validate requests and delegate business logic to services. Serv
 - Client keys are plaintext in the database. Installation bearer tokens are hashed; re-registration rotates them.
 - Answers can reference a remote question or an app-defined external key, and create a linked conversation.
 - On the Answers page, clicking a cell filters by its value across all accessible answers. Filters from different columns combine, and submitted times match the displayed minute. Use **View details** to inspect a row. CSV export uses the selected app and date range.
+- The app’s Installations table shows when each installation was last seen and its age in elapsed days since it first registered. Re-registration keeps the original age.
 - Sync uses message sequence cursors and batches of up to 100 replies. Questions are filtered by eligibility, schedule, and previous answers.
 - Rate limits are process-local fixed windows, keyed by endpoint and IP or installation; they reset on process restart and are not shared across replicas.
 - Operational logging uses a custom JSON logger; business/security actions go to `audit_logs`.

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Plus } from "lucide-react";
+import { ArrowLeft, Plus } from "lucide-react";
 import { adminApi } from "@/lib/admin-api";
 import type { App, AppMember, Installation } from "@/lib/admin-types";
 import { formatDate } from "@/lib/format";
@@ -36,6 +36,7 @@ export default function AppDetailPage() {
   const params = useParams<{ id: string }>();
   const [app, setApp] = useState<App | null>(null);
   const [installations, setInstallations] = useState<Installation[]>([]);
+  const [installationsLoadedAt, setInstallationsLoadedAt] = useState(0);
   const [members, setMembers] = useState<AppMember[]>([]);
   const [canManageMembers, setCanManageMembers] = useState(false);
   const [name, setName] = useState("");
@@ -69,6 +70,7 @@ export default function AppDetailPage() {
       setName(appData.name);
       setStatus(appData.status);
       setInstallations(instRes.items);
+      setInstallationsLoadedAt(Date.now());
       setMembers(membersRes.items);
       setCanManageMembers(membersRes.canManageMembers);
     } catch (err) {
@@ -159,11 +161,13 @@ export default function AppDetailPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold text-gray-900">{app.name}</h2>
-        <Button variant="ghost" asChild>
-          <Link href="/apps">Back</Link>
+      <div className="flex items-center gap-3">
+        <Button asChild variant="outline" size="icon">
+          <Link href="/apps" aria-label="Back to apps">
+            <ArrowLeft aria-hidden />
+          </Link>
         </Button>
+        <h2 className="text-lg font-semibold text-gray-900">{app.name}</h2>
       </div>
 
       <div className="rounded-lg border border-gray-200 p-4">
@@ -303,38 +307,47 @@ export default function AppDetailPage() {
                   <TableHead>Email</TableHead>
                   <TableHead>Platform</TableHead>
                   <TableHead>Last seen</TableHead>
+                  <TableHead>Active since</TableHead>
                   <TableHead>Status</TableHead>
                   {canManageApp ? <TableHead /> : null}
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {installations.map((inst) => (
-                  <TableRow key={inst.id}>
-                    <TableCell className="font-mono text-xs">{inst.userGuid}</TableCell>
-                    <TableCell className="text-sm">{inst.contactEmail ?? "—"}</TableCell>
-                    <TableCell>{inst.platform ?? "—"}</TableCell>
-                    <TableCell className="text-gray-500">{formatDate(inst.lastSeenAt)}</TableCell>
-                    <TableCell>
-                      <Badge variant={inst.revokedAt ? "destructive" : "success"}>
-                        {inst.revokedAt ? "Revoked" : "Active"}
-                      </Badge>
-                    </TableCell>
-                    {canManageApp ? (
+                {installations.map((inst) => {
+                  const elapsedDays = Math.max(0, Math.floor((installationsLoadedAt - Date.parse(inst.createdAt)) / 86_400_000));
+                  const activeSince = !Number.isFinite(elapsedDays) ? "—"
+                    : elapsedDays === 0 ? "Less than 1 day"
+                    : `${elapsedDays} ${elapsedDays === 1 ? "day" : "days"} ago`;
+
+                  return (
+                    <TableRow key={inst.id}>
+                      <TableCell className="font-mono text-xs">{inst.userGuid}</TableCell>
+                      <TableCell className="text-sm">{inst.contactEmail ?? "—"}</TableCell>
+                      <TableCell>{inst.platform ?? "—"}</TableCell>
+                      <TableCell className="text-gray-500">{formatDate(inst.lastSeenAt)}</TableCell>
+                      <TableCell className="whitespace-nowrap text-gray-500">{activeSince}</TableCell>
                       <TableCell>
-                        {!inst.revokedAt ? (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="text-red-600 hover:text-red-700"
-                            onClick={() => setConfirmRevoke(inst.id)}
-                          >
-                            Revoke
-                          </Button>
-                        ) : null}
+                        <Badge variant={inst.revokedAt ? "destructive" : "success"}>
+                          {inst.revokedAt ? "Revoked" : "Active"}
+                        </Badge>
                       </TableCell>
-                    ) : null}
-                  </TableRow>
-                ))}
+                      {canManageApp ? (
+                        <TableCell>
+                          {!inst.revokedAt ? (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="text-red-600 hover:text-red-700"
+                              onClick={() => setConfirmRevoke(inst.id)}
+                            >
+                              Revoke
+                            </Button>
+                          ) : null}
+                        </TableCell>
+                      ) : null}
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </Table>
           </div>
