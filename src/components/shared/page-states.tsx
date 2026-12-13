@@ -1,5 +1,6 @@
 import { AlertCircle, Inbox, Lock, Search } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { SERVICE_ERROR_MESSAGE } from "@/lib/error-messages";
 import { cn } from "@/lib/utils";
 
 export function LoadingState({ rows = 5 }: { rows?: number }) {
@@ -34,7 +35,7 @@ export function EmptyState({
 }
 
 export function ErrorState({
-  title = "Something went wrong",
+  title,
   message,
   onRetry,
 }: {
@@ -45,8 +46,10 @@ export function ErrorState({
   return (
     <div className="flex flex-col items-center justify-center py-16 text-center">
       <AlertCircle className="mb-3 h-8 w-8 text-red-400" />
-      <h3 className="text-sm font-medium text-gray-900">{title}</h3>
-      {message ? <p className="mt-1 max-w-md text-sm text-gray-500">{message}</p> : null}
+      <div role="alert" className="max-w-md">
+        <p className="text-sm font-medium text-gray-900">{title ?? message ?? SERVICE_ERROR_MESSAGE}</p>
+        {title && message ? <p className="mt-1 text-sm text-gray-500">{message}</p> : null}
+      </div>
       {onRetry ? (
         <button
           type="button"

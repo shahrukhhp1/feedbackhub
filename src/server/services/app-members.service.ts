@@ -33,9 +33,7 @@ export async function listMembersForApp(
   }
 
   const members = await listAppMembers(appId);
-  const canManageMembers =
-    globalRole === "superadmin" ||
-    (await getAppMember(appId, actorUserId))?.appRole === "admin";
+  const canManageMembers = (await getUserAppRole(actorUserId, globalRole, appId)) === "admin";
 
   return {
     items: members.map((member) => ({
@@ -197,6 +195,6 @@ export async function getAppAccessMeta(
   const appRole = await getUserAppRole(actorUserId, globalRole, appId);
   const canManageMembers =
     globalRole === "superadmin" || appRole === "admin";
-  const canManageApp = canManageMembers;
+  const canManageApp = canManageMembers || appRole === "developer";
   return { appRole, canManageApp, canManageMembers };
 }

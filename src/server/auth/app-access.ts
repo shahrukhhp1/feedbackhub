@@ -2,10 +2,10 @@ import "server-only";
 
 import { ApiError } from "@/server/errors";
 import {
-  getAccessibleAppMember,
+  getAccessibleAppRole,
   listAppIdsForUser,
 } from "@/server/repositories/app-members";
-import type { AppMemberRole, Role } from "@/shared/constants";
+import type { AppAccessRole, Role } from "@/shared/constants";
 
 export function isGlobalSuperadmin(role: Role | string): boolean {
   return role === "superadmin";
@@ -25,12 +25,11 @@ export async function getUserAppRole(
   userId: string,
   globalRole: Role | string,
   appId: string,
-): Promise<AppMemberRole | null> {
+): Promise<AppAccessRole | null> {
   if (isGlobalSuperadmin(globalRole)) {
     return "admin";
   }
-  const member = await getAccessibleAppMember(appId, userId);
-  return (member?.appRole as AppMemberRole | undefined) ?? null;
+  return getAccessibleAppRole(appId, userId);
 }
 
 export async function assertCanViewApp(
@@ -38,9 +37,7 @@ export async function assertCanViewApp(
   globalRole: Role | string,
   appId: string,
 ): Promise<void> {
-  if (isGlobalSuperadmin(globalRole)) return;
-  const member = await getAccessibleAppMember(appId, userId);
-  if (!member) {
+  if (!(await getUserAppRole(userId, globalRole, appId))) {
     throw new ApiError("FORBIDDEN", "You do not have access to this app");
   }
 }
@@ -50,9 +47,8 @@ export async function assertCanManageApp(
   globalRole: Role | string,
   appId: string,
 ): Promise<void> {
-  if (isGlobalSuperadmin(globalRole)) return;
-  const member = await getAccessibleAppMember(appId, userId);
-  if (!member || member.appRole !== "admin") {
+  const role = await getUserAppRole(userId, globalRole, appId);
+  if (role !== "admin" && role !== "developer") {
     throw new ApiError("FORBIDDEN", "You do not have permission to manage this app");
   }
 }
@@ -62,7 +58,9 @@ export async function assertCanAssignAppMembers(
   globalRole: Role | string,
   appId: string,
 ): Promise<void> {
-  await assertCanManageApp(userId, globalRole, appId);
+  if ((await getUserAppRole(userId, globalRole, appId)) !== "admin") {
+    throw new ApiError("FORBIDDEN", "You do not have permission to manage app members");
+  }
 }
 
 export async function resolveAppIdFilter(

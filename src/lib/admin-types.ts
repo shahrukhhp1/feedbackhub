@@ -1,5 +1,6 @@
 import type {
   AnswerType,
+  AppAccessRole,
   AppMemberRole,
   AppStatus,
   ConversationStatus,
@@ -27,7 +28,7 @@ export interface DashboardOverview {
 }
 
 export interface AppAccess {
-  appRole: AppMemberRole | null;
+  appRole: AppAccessRole | null;
   canManageApp: boolean;
   canManageMembers: boolean;
 }
@@ -42,6 +43,12 @@ export interface App {
   createdAt: string;
   updatedAt: string;
   access?: AppAccess;
+}
+
+export interface AppUsage {
+  accessibleApps: number;
+  unlimited: boolean;
+  quotas: { organizationNames: string[]; used: number; limit: number | null }[];
 }
 
 export interface AppMember {

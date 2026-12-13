@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 import { adminApi } from "@/lib/admin-api";
-import type { App } from "@/lib/admin-types";
+import type { App, AppUsage } from "@/lib/admin-types";
 import { formatDate } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/shared/page-s
 
 export default function AppsPage() {
   const [items, setItems] = useState<App[]>([]);
+  const [usage, setUsage] = useState<AppUsage>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -24,8 +25,9 @@ export default function AppsPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await adminApi.listApps();
+      const res = await adminApi.listApps({ includeUsage: true });
       setItems(res.items);
+      setUsage(res.usage);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load apps");
     } finally {
@@ -35,7 +37,26 @@ export default function AppsPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-end">
+      <div className="flex flex-wrap items-center justify-end gap-3">
+        {usage && (
+          <ul aria-label="App usage" className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-sm text-gray-600">
+            {usage.quotas.length === 0 ? (
+              <li>
+                {usage.accessibleApps} {usage.accessibleApps === 1 ? "app" : "apps"}
+                {usage.unlimited && " · Unlimited"}
+              </li>
+            ) : (
+              usage.quotas.map(({ organizationNames, used, limit }, index) => (
+                <li key={index} title={organizationNames.join(", ")}>
+                  {usage.quotas.length > 1 && <span className="mr-1">{organizationNames.join(", ")}</span>}
+                  <span className="font-medium tabular-nums">
+                    {limit === null ? `${used} apps · Unlimited` : `${used} / ${limit} apps`}
+                  </span>
+                </li>
+              ))
+            )}
+          </ul>
+        )}
         <Button asChild>
           <Link href="/apps/new">
             <Plus className="h-4 w-4" />

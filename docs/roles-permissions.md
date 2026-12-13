@@ -1,13 +1,13 @@
 # Roles and permissions
 
-Authorization has two layers: a global user role and a per-app membership role. Server checks enforce access; UI visibility does not grant permission.
+Authorization uses global roles, organization roles, and per-app roles. Server checks enforce access; UI visibility does not grant permission.
 
 ## Global roles
 
 | Capability | superadmin | admin | viewer |
 |------------|:----------:|:-----:|:------:|
 | Access every app without membership | Yes | No | No |
-| Create an app | Yes | Yes | No |
+| Create an app | Yes | In eligible organizations | With an organization Admin or Developer role |
 | Manage team accounts and global roles | Yes | No | No |
 | Create organizations | Yes | Yes, subject to quota | No |
 | Create, edit, publish, and unpublish promotions | Any organization | Organizations they own or belong to | No |
@@ -15,13 +15,13 @@ Authorization has two layers: a global user role and a per-app membership role. 
 | Move or unassign existing apps | Yes | No | No |
 | List all user accounts and manage admin VIP status | Yes | No | No |
 | View audit logs | Yes | No | No |
-| Access app resources | All apps | Membership required | Membership required |
+| Access app resources | All apps | Organization or app access | Organization or app access |
 
 Global roles are stored in `user.role`. Global helpers live in `src/server/auth/permissions.ts`. Creating an app adds the creator as an app admin.
 
 ## Organization and app limits
 
-An admin can create one organization and up to five apps under it. A superadmin can grant VIP status in **Team**, raising the limit to 10 owned organizations and 100 apps in total across them. New apps created by an admin must belong to an organization they own. The quota counts all apps assigned to those organizations, including inactive apps. A superadmin moving an app into an owned organization uses one of its owner's slots.
+An admin can create one organization and up to five apps under it. A superadmin can grant VIP status in **Team**, raising the limit to 10 owned organizations and 100 apps in total across them. Organization owners, admins, and developers can create apps in eligible organizations. Those apps count toward the owner’s quota. An organization without an owner has a limit of five apps for delegated creators. The quota counts all apps assigned to those organizations, including inactive apps. The Apps page shows usage beside **New app**, with one count per shared owner quota. A superadmin moving an app into an owned organization uses one of its owner's slots.
 
 Removing VIP preserves existing organizations and apps. An admin at or above either standard limit cannot add another of that resource. Existing organizations start without an owner and existing app assignments and feedback permissions are preserved.
 
@@ -32,12 +32,12 @@ Removing VIP preserves existing organizations and apps. An admin at or above eit
 | Organization role | Team access |
 |-------------------|-------------|
 | Owner or Admin | View the roster, email invitations, change membership roles, and suspend or restore members’ access |
-| Developer | View the roster and use existing permissions on assigned apps |
+| Developer | View the roster and create or manage apps in the organization |
 | Viewer | View the roster |
 
 An organization suspension blocks roster access, delegated promotion access, and access to assigned apps in that organization. It does not sign the user out or suspend access elsewhere. Global account disable and permanent deletion remain superadmin actions. Superadmins can move a membership or assign an unassigned user from **Team**. Organization ownership and per-app assignments are tracked separately. A suspended membership with existing app assignments can be moved after those assignments are removed.
 
-Invitations expire after 24 hours and can be accepted once using the email that received the invitation. New users choose a password first. Existing users sign in with their account. The invitation grants the selected organization role and does not grant automatic access to apps.
+Invitations expire after 24 hours and can be accepted once using the email that received the invitation. New users choose a password first. Existing users sign in with their account. The invitation grants the selected organization role. Admins and developers inherit app management access. Viewers use app-level assignments.
 
 Active global admins with the organization Admin role can manage its promotions. The organization owner can also add existing global admins through **Organizations → Manage members**. Joining an organization does not use the member’s organization or app quota.
 
@@ -54,9 +54,9 @@ Membership is stored in `app_members` with a unique `(app_id, user_id)` pair. `s
 | Reply/close/reopen conversations | Yes | No |
 | Add/remove members or change app roles | Yes | No |
 
-Global superadmins bypass app membership checks. For other users, `appRole` governs app operations independently of global role: a global admin with app viewer membership cannot manage that app; a global viewer with app admin membership can manage it. Global role restrictions still apply to creating apps and system-wide operations.
+Global superadmins can manage every app. Organization owners, active organization admins, and active developers can view and manage every app in their organization, including newly added apps. Within that organization, developers cannot add or remove app members or change their permissions, including when they have an explicit app admin assignment. Other users get access through their per-app roles. Organization suspension blocks both inherited and assigned access in that organization. Global role restrictions still apply to creating apps and system-wide operations.
 
-`assertCanViewApp` requires membership; `assertCanManageApp` requires app admin membership. List queries filter to accessible apps using `getAccessibleAppIds` or `resolveAppIdFilter`. Read routes require a valid session plus the relevant app access checks, which may occur in services.
+`assertCanViewApp` requires app access. `assertCanManageApp` accepts effective app admin or developer access. `assertCanAssignAppMembers` requires effective app admin access. List queries filter to accessible apps using `getAccessibleAppIds` or `resolveAppIdFilter`. Read routes require a valid session plus the relevant app access checks, which may occur in services.
 
 ## Membership and account safeguards
 

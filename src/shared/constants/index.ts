@@ -37,6 +37,7 @@ export type Platform = (typeof PLATFORMS)[number];
 
 export const APP_MEMBER_ROLES = ["admin", "viewer"] as const;
 export type AppMemberRole = (typeof APP_MEMBER_ROLES)[number];
+export type AppAccessRole = AppMemberRole | "developer";
 
 export const MAX_MESSAGE_BODY_LENGTH = 10_000;
 export const MAX_SUBJECT_LENGTH = 200;

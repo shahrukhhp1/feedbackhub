@@ -57,6 +57,7 @@ export const updateAppMemberSchema = z.object({
 
 export const listAppsQuerySchema = paginationQuerySchema.extend({
   status: z.enum(APP_STATUSES).optional(),
+  includeUsage: z.enum(["true", "false"]).optional().transform((value) => value === "true"),
 });
 
 export const listInstallationsQuerySchema = paginationQuerySchema.extend({

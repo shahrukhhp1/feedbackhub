@@ -36,7 +36,7 @@ const features = [
     icon: Shield,
     title: "Organization and app access",
     description:
-      "Organization owners can add admins to help manage promotions. Developers get access to specific apps as app admins or viewers.",
+      "Organization admins manage team access. Developers can create and manage apps within their organization.",
   },
   {
     icon: BarChart3,

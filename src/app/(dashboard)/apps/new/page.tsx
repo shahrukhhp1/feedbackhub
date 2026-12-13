@@ -13,7 +13,7 @@ import { Label } from "@/components/ui/label";
 export default function NewAppPage() {
   const router = useRouter();
   const { data: session, isPending } = authClient.useSession();
-  const requiresOrganization = session?.user.role === "admin";
+  const requiresOrganization = !!session && session.user.role !== "superadmin";
   const [organizations, setOrganizations] = useState<Organization[] | null>(null);
   const [organizationId, setOrganizationId] = useState("");
 
@@ -26,7 +26,7 @@ export default function NewAppPage() {
   useEffect(() => {
     if (!requiresOrganization) return;
     let active = true;
-    adminApi.listOrganizations().then(({ items }) => {
+    adminApi.listAppCreationOrganizations().then(({ items }) => {
       if (!active) return;
       setOrganizations(items);
       if (items.length === 1) setOrganizationId(items[0].id);
@@ -104,7 +104,11 @@ export default function NewAppPage() {
               {organizations?.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
             </select>
             {organizations?.length === 0 && (
-              <Link href="/organizations" className="text-sm underline">Create an organization first</Link>
+              session?.user.role === "admin" ? (
+                <Link href="/organizations" className="text-sm underline">Create an organization or ask an organization admin for access.</Link>
+              ) : (
+                <p className="text-sm text-gray-600">Ask an organization admin for permission to create apps.</p>
+              )
             )}
           </div>
         )}

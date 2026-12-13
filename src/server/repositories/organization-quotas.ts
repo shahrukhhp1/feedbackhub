@@ -24,8 +24,12 @@ export async function assertOrganizationCapacity(tx: Transaction, owner: { id: s
   }
 }
 
+export function appLimit(isVip: boolean): number {
+  return isVip ? 100 : 5;
+}
+
 export async function assertAppCapacity(tx: Transaction, owner: { id: string; isVip: boolean }) {
-  const limit = owner.isVip ? 100 : 5;
+  const limit = appLimit(owner.isVip);
   const [usage] = await tx.select({ total: count() }).from(apps)
     .innerJoin(organizations, eq(apps.organizationId, organizations.id))
     .where(eq(organizations.ownerUserId, owner.id));

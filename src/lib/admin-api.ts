@@ -3,6 +3,7 @@ import type { ApiErrorResponse } from "@/shared/contracts/api";
 import type {
   Answer,
   App,
+  AppUsage,
   AppMember,
   AppMembersResponse,
   AuditLogEntry,
@@ -75,10 +76,13 @@ export const adminApi = {
 
   getMe: () => adminFetch<{ user: { mustChangePassword: boolean } }>("/api/admin/me"),
 
-  listApps: (params?: { status?: string; cursor?: string; limit?: number }) =>
-    adminFetch<PaginatedResult<App>>(`/api/admin/apps${qs(params ?? {})}`),
+  listApps: (params?: { status?: string; cursor?: string; limit?: number; includeUsage?: boolean }) =>
+    adminFetch<PaginatedResult<App> & { usage?: AppUsage }>(`/api/admin/apps${qs(params ?? {})}`),
 
   getApp: (id: string) => adminFetch<App>(`/api/admin/apps/${id}`),
+
+  listAppCreationOrganizations: () =>
+    adminFetch<{ items: Organization[] }>("/api/admin/apps/organizations"),
 
   listOrganizations: () => adminFetch<{ items: Organization[] }>("/api/admin/organizations"),
 

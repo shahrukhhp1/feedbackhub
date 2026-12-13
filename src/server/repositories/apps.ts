@@ -1,9 +1,9 @@
-import { and, desc, eq, inArray, lt, or } from "drizzle-orm";
+import { and, count, desc, eq, inArray, lt, or, sql } from "drizzle-orm";
 import { getDb } from "@/server/db";
-import { apps, organizations } from "@/server/db/schema";
+import { apps, user } from "@/server/db/schema";
 import { ApiError } from "@/server/api/errors";
 import { createAppMember } from "./app-members";
-import { assertAppCapacity, lockOrganizationOwner } from "./organization-quotas";
+import { appLimit, assertAppCapacity, lockOrganizationOwner } from "./organization-quotas";
 import type { CursorPage } from "./types";
 
 export type App = typeof apps.$inferSelect;
@@ -22,30 +22,124 @@ const publicAppColumns = {
   updatedAt: apps.updatedAt,
 };
 
+function appCreationScope(userId: string, role: string) {
+  return sql`(
+    (${role === "admin"} AND org.owner_user_id = ${userId})
+    OR EXISTS (
+      SELECT 1 FROM organization_members AS member
+      WHERE member.organization_id = org.id AND member.user_id = ${userId}
+        AND member.role IN ('admin', 'developer') AND member.disabled_at IS NULL
+    )
+  )`;
+}
+
+export async function listAppCreationOrganizations(userId: string, role: string) {
+  const rows = await getDb().execute<{ id: string; name: string }>(sql`
+    SELECT org.id, org.name FROM organizations AS org
+    WHERE ${appCreationScope(userId, role)}
+    ORDER BY org.name, org.id
+  `);
+  return [...rows];
+}
+
+export async function listAppCreationQuotas(userId: string, role: string) {
+  const rows = await getDb().execute<{
+    organizationNames: string[];
+    used: number;
+    ownerRole: string | null;
+    isVip: boolean | null;
+  }>(sql`
+    WITH quota_groups AS (
+      SELECT org.owner_user_id,
+        CASE WHEN org.owner_user_id IS NULL THEN org.id END AS unowned_organization_id,
+        array_agg(org.name ORDER BY org.name, org.id) AS organization_names
+      FROM organizations AS org
+      WHERE ${appCreationScope(userId, role)}
+      GROUP BY org.owner_user_id, CASE WHEN org.owner_user_id IS NULL THEN org.id END
+    )
+    SELECT quota.organization_names AS "organizationNames",
+      owner.role AS "ownerRole", owner.is_vip AS "isVip",
+      (
+        SELECT count(*)::integer
+        FROM apps AS app
+        JOIN organizations AS org ON org.id = app.organization_id
+        WHERE org.owner_user_id = quota.owner_user_id OR org.id = quota.unowned_organization_id
+      ) AS used
+    FROM quota_groups AS quota
+    LEFT JOIN "user" AS owner ON owner.id = quota.owner_user_id
+    ORDER BY quota.organization_names
+  `);
+
+  return rows.map(({ organizationNames, used, ownerRole, isVip }) => ({
+    organizationNames,
+    used,
+    limit: ownerRole === "superadmin" ? null : appLimit(isVip === true),
+  }));
+}
+
+export async function countAllApps(): Promise<number> {
+  const [row] = await getDb().select({ total: count() }).from(apps);
+  return row.total;
+}
+
 export async function createApp(data: NewApp & { createdBy: string }): Promise<AppPublic> {
   return getDb().transaction(async (tx) => {
-    const owner = await lockOrganizationOwner(tx, data.createdBy);
-    if (!owner || owner.disabledAt || (owner.role !== "admin" && owner.role !== "superadmin")) {
-      throw ApiError.forbidden();
-    }
-
-    if (owner.role === "admin") {
-      if (!data.organizationId) {
-        throw ApiError.validation("Choose one of your organizations before creating an app");
+    let initialAdminId: string | null;
+    if (!data.organizationId) {
+      const actor = await lockOrganizationOwner(tx, data.createdBy);
+      if (!actor || actor.disabledAt) throw ApiError.forbidden();
+      if (actor.role !== "superadmin") {
+        if (actor.role === "admin") throw ApiError.validation("Choose an organization before creating an app");
+        throw ApiError.forbidden();
       }
-      const [organization] = await tx.select({ id: organizations.id }).from(organizations)
-        .where(and(eq(organizations.id, data.organizationId), eq(organizations.ownerUserId, owner.id)));
+      initialAdminId = actor.id;
+    } else {
+      const [organization] = await tx.execute<{ owner_id: string | null }>(sql`
+        SELECT owner_user_id AS owner_id FROM organizations WHERE id = ${data.organizationId} FOR NO KEY UPDATE
+      `);
       if (!organization) throw ApiError.notFound("Organization not found");
-      await assertAppCapacity(tx, owner);
+
+      const accounts = await tx.select({
+        id: user.id, role: user.role, isVip: user.isVip, disabledAt: user.disabledAt,
+      }).from(user).where(inArray(user.id, [data.createdBy, ...(organization.owner_id ? [organization.owner_id] : [])]))
+        .orderBy(user.id).for("update");
+      const actor = accounts.find(({ id }) => id === data.createdBy);
+      if (!actor || actor.disabledAt) throw ApiError.forbidden();
+
+      if (actor.role === "superadmin") {
+        initialAdminId = actor.id;
+      } else {
+        const [allowed] = await tx.execute(sql`
+          SELECT 1 FROM organizations AS org
+          WHERE org.id = ${data.organizationId} AND ${appCreationScope(actor.id, actor.role)}
+        `);
+        if (!allowed) throw ApiError.forbidden("You do not have permission to create apps in this organization");
+
+        const owner = accounts.find(({ id }) => id === organization.owner_id);
+        if (owner) {
+          if (owner.role !== "superadmin") await assertAppCapacity(tx, owner);
+        } else {
+          const limit = appLimit(false);
+          const [atCapacity] = await tx.execute(sql`
+            SELECT 1 FROM apps WHERE organization_id = ${data.organizationId} LIMIT 1 OFFSET ${limit - 1}
+          `);
+          if (atCapacity) throw ApiError.conflict(`This organization has reached its limit of ${limit} apps`);
+        }
+        initialAdminId = owner?.id ?? null;
+      }
     }
 
-    const [app] = await tx.insert(apps).values(data).returning(publicAppColumns);
-    await createAppMember({
-      appId: app.id,
-      userId: owner.id,
-      appRole: "admin",
-      createdBy: owner.id,
-    }, tx);
+    const [app] = await tx.insert(apps).values(data)
+      .onConflictDoNothing({ target: apps.slug }).returning(publicAppColumns);
+    if (!app) throw ApiError.conflict("An app with this slug already exists");
+    if (initialAdminId) {
+      await createAppMember({
+        appId: app.id,
+        userId: initialAdminId,
+        appRole: "admin",
+        createdBy: data.createdBy,
+      }, tx);
+    }
     return app;
   });
 }
@@ -80,15 +174,6 @@ function decodeAppCursor(cursor: string): { updatedAt: Date; id: string } {
     updatedAt: new Date(Number(cursor.slice(0, separatorIndex))),
     id: cursor.slice(separatorIndex + 1),
   };
-}
-
-export async function getAppBySlug(slug: string): Promise<AppPublic | undefined> {
-  const [app] = await getDb()
-    .select(publicAppColumns)
-    .from(apps)
-    .where(eq(apps.slug, slug))
-    .limit(1);
-  return app;
 }
 
 export async function listAppsPaginated(

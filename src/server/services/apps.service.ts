@@ -8,10 +8,11 @@ import {
   resolveAppIdFilter,
 } from "@/server/auth/app-access";
 import {
+  countAllApps,
   createApp,
   getAppById,
-  getAppBySlug,
   listAppsPaginated,
+  listAppCreationQuotas,
   rotateClientKey,
   updateApp,
 } from "@/server/repositories/apps";
@@ -32,11 +33,6 @@ export async function createAppWithKey(
   actorRole: Role | string,
   ipAddress?: string,
 ) {
-  const existing = await getAppBySlug(input.slug);
-  if (existing) {
-    throw ApiError.conflict("An app with this slug already exists");
-  }
-
   const clientKey = generateClientKey();
   const app = await createApp({
     name: input.name,
@@ -44,7 +40,7 @@ export async function createAppWithKey(
     status: input.status,
     clientKey,
     createdBy: actorUserId,
-    organizationId: actorRole === "admin" ? input.organizationId : undefined,
+    organizationId: actorRole === "superadmin" ? undefined : input.organizationId,
   });
 
   await logAction({
@@ -66,17 +62,27 @@ export async function listApps(
     status?: string;
     cursor?: string;
     limit?: number;
+    includeUsage?: boolean;
   },
 ) {
   const accessible = await getAccessibleAppIds(actorUserId, actorRole);
-  const page = await listAppsPaginated({
-    ...filters,
-    appIds: accessible === null ? undefined : accessible,
-  });
+  const [page, usage] = await Promise.all([
+    listAppsPaginated({
+      ...filters,
+      appIds: accessible === null ? undefined : accessible,
+    }),
+    filters.includeUsage
+      ? accessible === null
+        ? countAllApps().then((accessibleApps) => ({ accessibleApps, unlimited: true, quotas: [] }))
+        : listAppCreationQuotas(actorUserId, actorRole)
+          .then((quotas) => ({ accessibleApps: accessible.length, unlimited: false, quotas }))
+      : undefined,
+  ]);
   return {
     items: page.items,
     nextCursor: page.nextCursor,
     hasMore: page.nextCursor !== null,
+    ...(usage ? { usage } : {}),
   };
 }
 
