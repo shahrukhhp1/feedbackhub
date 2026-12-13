@@ -109,9 +109,7 @@ export const apps = pgTable(
     organizationId: uuid("organization_id").references(() => organizations.id, {
       onDelete: "restrict",
     }),
-    createdBy: text("created_by")
-      .notNull()
-      .references(() => user.id),
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -171,7 +169,7 @@ export const appMembers = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     appRole: varchar("app_role", { length: 20 }).notNull(),
-    createdBy: text("created_by").references(() => user.id),
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
@@ -221,9 +219,7 @@ export const questions = pgTable(
     status: varchar("status", { length: 20 }).notNull().default("draft"),
     startsAt: timestamp("starts_at", { withTimezone: true }),
     endsAt: timestamp("ends_at", { withTimezone: true }),
-    createdBy: text("created_by")
-      .notNull()
-      .references(() => user.id),
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -309,7 +305,7 @@ export const messages = pgTable(
       .notNull()
       .references(() => conversations.id),
     senderType: varchar("sender_type", { length: 30 }).notNull(),
-    adminUserId: text("admin_user_id").references(() => user.id),
+    adminUserId: text("admin_user_id").references(() => user.id, { onDelete: "set null" }),
     body: text("body").notNull(),
     clientRequestId: uuid("client_request_id"),
     deliveredAt: timestamp("delivered_at", { withTimezone: true }),
@@ -329,7 +325,7 @@ export const auditLogs = pgTable(
   "audit_logs",
   {
     id: bigint("id", { mode: "number" }).generatedAlwaysAsIdentity().primaryKey(),
-    actorUserId: text("actor_user_id").references(() => user.id),
+    actorUserId: text("actor_user_id").references(() => user.id, { onDelete: "set null" }),
     action: varchar("action", { length: 100 }).notNull(),
     entityType: varchar("entity_type", { length: 50 }).notNull(),
     entityId: varchar("entity_id", { length: 100 }),

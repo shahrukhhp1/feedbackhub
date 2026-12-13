@@ -271,6 +271,9 @@ export const adminApi = {
   disableTeamUser: (id: string) =>
     adminFetch<TeamUser>(`/api/admin/team/${id}/disable`, { method: "POST" }),
 
+  deleteTeamUser: (id: string) =>
+    adminFetch<{ success: true }>(`/api/admin/team/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
   enableTeamUser: (id: string) =>
     adminFetch<TeamUser>(`/api/admin/team/${id}/enable`, { method: "POST" }),
 

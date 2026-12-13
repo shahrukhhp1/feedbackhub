@@ -71,6 +71,13 @@
       "when": 1797016599342,
       "tag": "0009_organization_members",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797132517625,
+      "tag": "0010_preserve_records_on_user_delete",
+      "breakpoints": true
     }
   ]
 }

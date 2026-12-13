@@ -8,10 +8,10 @@ const siteUrl = process.env.APP_BASE_URL ?? "http://localhost:3000";
 export const metadata: Metadata = {
   title: "In-app feedback & surveys for mobile and web",
   description:
-    "Feedback Hub helps developers and platform owners integrate feedback forms and micro-surveys into mobile apps and websites. Sync questions, collect answers, and reply from one admin inbox.",
+    "Collect feedback from iOS, Android, and web clients. Schedule surveys, export answers, reply from a shared inbox, and publish app promotions.",
   keywords: [
     "in-app feedback",
-    "mobile survey SDK",
+    "mobile survey API",
     "website feedback form",
     "customer feedback API",
     "in-app surveys",
@@ -20,7 +20,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "Feedback Hub — In-app feedback for mobile and web",
     description:
-      "Integrate feedback forms and surveys into your apps. REST API, admin dashboard, and two-way inbox.",
+      "Connect your apps through the REST API to show surveys, collect feedback, and sync inbox replies.",
     url: siteUrl,
     siteName: "Feedback Hub",
     type: "website",
@@ -43,7 +43,6 @@ function jsonLd() {
     operatingSystem: "Web",
     description:
       "Platform for in-app feedback, remote surveys, and admin inbox replies for mobile and web applications.",
-    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
     url: siteUrl,
   };
 }

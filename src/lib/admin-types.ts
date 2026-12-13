@@ -37,7 +37,7 @@ export interface App {
   slug: string;
   clientKey: string;
   status: AppStatus;
-  createdBy: string;
+  createdBy: string | null;
   createdAt: string;
   updatedAt: string;
   access?: AppAccess;

@@ -22,7 +22,7 @@ const publicAppColumns = {
   updatedAt: apps.updatedAt,
 };
 
-export async function createApp(data: NewApp): Promise<AppPublic> {
+export async function createApp(data: NewApp & { createdBy: string }): Promise<AppPublic> {
   return getDb().transaction(async (tx) => {
     const owner = await lockOrganizationOwner(tx, data.createdBy);
     if (!owner || owner.disabledAt || (owner.role !== "admin" && owner.role !== "superadmin")) {

@@ -2,10 +2,11 @@ import "server-only";
 
 import { randomUUID } from "crypto";
 import { hashPassword } from "better-auth/crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray, like, ne, notExists, or } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { ApiError } from "@/server/api/errors";
 import { getDb } from "@/server/db";
-import { account, session, user } from "@/server/db/schema";
+import { account, appMembers, apps, auditLogs, organizations, session, user, verification } from "@/server/db/schema";
 import {
   countActiveSuperadmins,
   disableUser,
@@ -120,6 +121,70 @@ export async function disableTeamUser(
   });
 
   return updated;
+}
+
+export async function deleteTeamUser(userId: string, actorUserId: string, ipAddress?: string) {
+  if (userId === actorUserId) {
+    throw ApiError.conflict("You cannot delete your own account");
+  }
+
+  return getDb().transaction(async (tx) => {
+    const users = await tx.select({
+      id: user.id,
+      email: user.email,
+      role: user.role,
+      disabledAt: user.disabledAt,
+    }).from(user)
+      .where(inArray(user.id, [userId, actorUserId]))
+      .orderBy(user.id)
+      .for("update");
+
+    const actor = users.find((item) => item.id === actorUserId);
+    if (actor?.role !== "superadmin" || actor.disabledAt) throw ApiError.forbidden();
+
+    const target = users.find((item) => item.id === userId);
+    if (!target) throw ApiError.notFound("User not found");
+
+    const [ownedOrganization] = await tx.select({ id: organizations.id })
+      .from(organizations).where(eq(organizations.ownerUserId, userId)).limit(1);
+    if (ownedOrganization) {
+      throw ApiError.conflict("Transfer this user's organization ownership before deleting their account.");
+    }
+
+    const adminMembership = and(eq(appMembers.userId, userId), eq(appMembers.appRole, "admin"));
+    await tx.select({ id: apps.id }).from(apps)
+      .innerJoin(appMembers, eq(appMembers.appId, apps.id))
+      .where(adminMembership).orderBy(apps.id).for("update", { of: apps });
+
+    const otherMember = alias(appMembers, "other_member");
+    const [soleAdminMembership] = await tx.select({ appId: appMembers.appId }).from(appMembers)
+      .where(and(adminMembership, notExists(
+        tx.select({ userId: otherMember.userId }).from(otherMember).where(and(
+          eq(otherMember.appId, appMembers.appId),
+          eq(otherMember.appRole, "admin"),
+          ne(otherMember.userId, userId),
+        )),
+      ))).limit(1);
+    if (soleAdminMembership) {
+      throw ApiError.conflict("Assign another app admin before deleting this account.");
+    }
+
+    await tx.delete(verification).where(or(
+      and(like(verification.identifier, "reset-password:%"), eq(verification.value, userId)),
+      and(like(verification.identifier, "signup:%"), eq(verification.value, target.email)),
+    ));
+    await tx.delete(user).where(eq(user.id, userId));
+
+    await tx.insert(auditLogs).values({
+      actorUserId,
+      action: "team.user_deleted",
+      entityType: "user",
+      entityId: userId,
+      ipAddress,
+    });
+
+    return { success: true as const };
+  });
 }
 
 export async function enableTeamUser(

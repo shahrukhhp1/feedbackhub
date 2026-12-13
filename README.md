@@ -75,13 +75,13 @@ Open [http://localhost:3000](http://localhost:3000). Sign in with `SUPERADMIN_EM
 | `CORS_ALLOWED_ORIGINS` | Parsed but currently unused by client API CORS; does not enforce an allowlist |
 | `PROMOTION_ARTWORK_HOSTS` | Comma-separated HTTPS hostnames approved for promotion icons and images |
 | `PROMOTION_WEBSITE_HOSTS` | Comma-separated HTTPS hostnames approved for web promotion destinations |
-| `SMTP_HOST` | Reserved SMTP setting; outbound email delivery is not currently implemented |
-| `SMTP_PORT` | SMTP port |
+| `SMTP_HOST` | SMTP server hostname for signup and password reset emails |
+| `SMTP_PORT` | Defaults to 587 (STARTTLS). Port 465 uses implicit TLS. |
 | `SMTP_USER` | SMTP username |
 | `SMTP_PASSWORD` | SMTP password |
 | `SMTP_FROM` | From address for outbound email |
 
-Application environment validation runs when `getEnv()` is first used. `DATABASE_URL`, `APP_BASE_URL`, and `AUTH_SECRET` must be supplied; `NODE_ENV` and `LOG_LEVEL` have defaults. CLI scripts read their own required variables. SMTP settings are accepted but no mail delivery is wired up.
+Application environment validation runs when `getEnv()` is first used. `DATABASE_URL`, `APP_BASE_URL`, and `AUTH_SECRET` must be supplied; `NODE_ENV` and `LOG_LEVEL` have defaults. CLI scripts read their own required variables.
 
 See `.env.example` for a template. Never commit real secrets.
 
@@ -208,7 +208,7 @@ TRUST_PROXY=true
 COOKIE_SECURE=true
 ```
 
-SMTP delivery is not currently implemented.
+To enable **Create an account** and **Forgot password**, set `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`, and `SMTP_FROM` in the hosting environment. Set `SMTP_PORT` if your provider uses a port other than 587. Use a sender address authorized by your SMTP provider and set `APP_BASE_URL` to the public HTTPS URL so email links lead back to your deployment. Signup links expire after 30 minutes. After verifying their email and choosing a password, new users can create one organization and up to five apps.
 
 ### 3. Build and deploy
 

@@ -40,7 +40,7 @@ Routes parse and validate requests and delegate business logic to services. Serv
 - Sync uses message sequence cursors and batches of up to 100 replies. Questions are filtered by eligibility, schedule, and previous answers.
 - Rate limits are process-local fixed windows, keyed by endpoint and IP or installation; they reset on process restart and are not shared across replicas.
 - Operational logging uses a custom JSON logger; business/security actions go to `audit_logs`.
-- SMTP variables are reserved; email delivery is not implemented.
+- With SMTP configured, the Next.js auth handler sends signup and password reset emails after responding. Signup stores a hash tied to the email in Better Auth’s existing verification table and consumes it before account creation.
 
 ## Documentation precedence
 

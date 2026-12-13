@@ -46,6 +46,7 @@ export default function TeamPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState<TeamUser | null>(null);
   const [confirmDisable, setConfirmDisable] = useState<string | null>(null);
   const [createdCredentials, setCreatedCredentials] = useState<{
     email: string;
@@ -139,6 +140,20 @@ export default function TeamPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to disable user");
     } finally {
+      setActionLoading(false);
+    }
+  }
+
+  async function handleDelete(userId: string) {
+    setError(null);
+    setActionLoading(true);
+    try {
+      await adminApi.deleteTeamUser(userId);
+      setUsers((current) => current.filter((user) => user.id !== userId));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete user");
+    } finally {
+      setConfirmDelete(null);
       setActionLoading(false);
     }
   }
@@ -290,6 +305,17 @@ export default function TeamPage() {
                         Disable
                       </Button>
                     )}
+                    {user.id !== session?.user?.id && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-red-600"
+                        disabled={actionLoading}
+                        onClick={() => setConfirmDelete(user)}
+                      >
+                        Delete permanently
+                      </Button>
+                    )}
                   </TableCell>
                 </TableRow>
               ))}
@@ -404,6 +430,20 @@ export default function TeamPage() {
         loading={actionLoading}
         onConfirm={() => {
           if (confirmDisable) void handleDisable(confirmDisable);
+        }}
+      />
+      <ConfirmDialog
+        open={!!confirmDelete}
+        onOpenChange={(open) => {
+          if (!open && !actionLoading) setConfirmDelete(null);
+        }}
+        title="Permanently delete user?"
+        description={`Delete the account for ${confirmDelete?.email ?? ""}, including its sign-in credentials and memberships. This cannot be undone.`}
+        confirmLabel="Delete permanently"
+        destructive
+        loading={actionLoading}
+        onConfirm={() => {
+          if (confirmDelete) void handleDelete(confirmDelete.id);
         }}
       />
     </div>

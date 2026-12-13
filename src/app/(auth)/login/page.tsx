@@ -43,7 +43,7 @@ export default function LoginPage() {
     <div className="rounded-lg border border-gray-200 bg-white p-6">
       <div className="mb-6">
         <h1 className="text-xl font-semibold text-gray-900">Sign in</h1>
-        <p className="mt-1 text-sm text-gray-500">Access the Feedback Hub admin dashboard</p>
+        <p className="mt-1 text-sm text-gray-500">Sign in with the email address on your Feedback Hub account.</p>
       </div>
 
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
@@ -88,6 +88,11 @@ export default function LoginPage() {
           )}
         </Button>
       </form>
+      <p className="mt-4 text-center text-sm">
+        <Link href="/signup" className="text-blue-600 hover:text-blue-700">
+          Create an account
+        </Link>
+      </p>
     </div>
   );
 }

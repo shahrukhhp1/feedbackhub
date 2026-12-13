@@ -5,50 +5,50 @@ import {
   HeroPlatformIllustration,
 } from "@/components/marketing/landing-illustrations";
 import {
-  Globe,
+  BarChart3,
   Inbox,
   MessageSquare,
   Shield,
   Smartphone,
-  Zap,
+  Megaphone,
 } from "lucide-react";
 
 const features = [
   {
     icon: Smartphone,
-    title: "Mobile & web SDK",
+    title: "REST API for mobile and web",
     description:
-      "Register once, sync questions, and submit answers from iOS, Android, or your website with a small REST API.",
+      "Connect iOS, Android, and web clients with an app key. Each installation gets its own token to sync questions and replies, submit answers, and send feedback.",
   },
   {
     icon: MessageSquare,
     title: "Remote surveys",
     description:
-      "Publish rating, choice, and yes/no questions from the dashboard—no app store release required to change copy.",
+      "Publish or schedule rating, choice, text, and yes/no questions from the dashboard. Connected clients pick up changes on sync.",
   },
   {
     icon: Inbox,
     title: "Two-way inbox",
     description:
-      "Every answer can open a conversation. Reply from the admin UI; messages sync back to the user’s device or browser.",
+      "Follow up on survey answers and general feedback from the inbox. Replies appear in your app or website the next time the client syncs.",
   },
   {
     icon: Shield,
-    title: "Per-app access",
+    title: "Organization and app access",
     description:
-      "Invite teammates as app admins or viewers. Superadmins manage the platform; everyone else sees only their apps.",
+      "Organization owners can add admins to help manage promotions. Developers get access to specific apps as app admins or viewers.",
   },
   {
-    icon: Globe,
-    title: "Website embeds",
+    icon: BarChart3,
+    title: "Answer review and CSV export",
     description:
-      "Use the same API for feedback widgets and forms on the web, with CORS-friendly client routes.",
+      "Filter answers by app and date, inspect individual responses, and export results to CSV.",
   },
   {
-    icon: Zap,
-    title: "Built for developers",
+    icon: Megaphone,
+    title: "Cross-promotions",
     description:
-      "OpenAPI docs, integration guide, and a step-by-step Integration page with curl examples for your team.",
+      "Publish promotions for apps in your organization. Connected clients can show eligible cards with links to the app store or website.",
   },
 ];
 
@@ -91,15 +91,13 @@ export function LandingPage() {
                 In-app feedback &amp; surveys
               </p>
               <h1 className="text-4xl font-bold tracking-tight text-gray-900 sm:text-5xl">
-                Ship feedback forms in your app and website—without building a backend
+                Collect feedback and reply inside your app
               </h1>
               <p className="mt-6 text-lg leading-relaxed text-gray-600">
-                Feedback Hub helps platform owners and developers collect answers, run
-                micro-surveys, and respond in a shared inbox. You manage questions from a
-                dashboard; users stay inside your product.
+                Publish surveys, review responses, and follow up in a shared inbox. Connect your
+                iOS app, Android app, or website through the Feedback Hub REST API.
               </p>
               <p className="mt-6 text-sm text-gray-500">
-                REST API for iOS, Android, and web. Admin dashboard and two-way inbox included.{" "}
                 <a href="#how-it-works" className="font-medium text-blue-600 hover:text-blue-700">
                   See how it works
                 </a>
@@ -115,12 +113,8 @@ export function LandingPage() {
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
             <div className="max-w-2xl">
               <h2 className="text-3xl font-bold tracking-tight text-gray-900">
-                Everything you need to listen to users
+                Feedback Hub features
               </h2>
-              <p className="mt-4 text-lg text-gray-600">
-                From one-off satisfaction ratings to ongoing feedback threads—one platform for
-                product, support, and engineering teams.
-              </p>
             </div>
             <ul className="mt-12 grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
               {features.map((feature) => {
@@ -146,29 +140,24 @@ export function LandingPage() {
             <div className="grid gap-12 lg:grid-cols-2 lg:items-center">
               <div>
                 <h2 className="text-3xl font-bold tracking-tight text-gray-900">
-                  How integration works
+                  How to connect an app
                 </h2>
-                <p className="mt-4 text-lg text-gray-600">
-                  A simple client flow: register an installation, sync active questions, submit
-                  answers, and poll for admin replies. Your team handles the rest in the
-                  dashboard.
-                </p>
                 <ol className="mt-8 space-y-4 text-sm text-gray-700">
                   <li className="flex gap-3">
                     <span className="font-semibold text-blue-600">1.</span>
-                    Create an app and copy the client key from the admin UI.
+                    Create an app under an organization you own, or get app admin access to an existing app. Copy its client key from the dashboard.
                   </li>
                   <li className="flex gap-3">
                     <span className="font-semibold text-blue-600">2.</span>
-                    Call register from the app or site to obtain an installation token.
+                    Register the client installation with the app key and store the returned token.
                   </li>
                   <li className="flex gap-3">
                     <span className="font-semibold text-blue-600">3.</span>
-                    Sync and render questions; post answers when the user responds.
+                    Sync active questions and render them in your app or website. Send survey answers or open a conversation for general feedback.
                   </li>
                   <li className="flex gap-3">
                     <span className="font-semibold text-blue-600">4.</span>
-                    Use the inbox to reply—messages appear on the next sync.
+                    Reply from the app’s inbox. The client retrieves replies on its next sync.
                   </li>
                 </ol>
               </div>
@@ -183,17 +172,14 @@ export function LandingPage() {
               <AdminInboxIllustration className="order-2 h-auto w-full rounded-2xl border border-gray-200 shadow-md lg:order-1" />
               <div className="order-1 lg:order-2">
                 <h2 className="text-3xl font-bold tracking-tight text-gray-900">
-                  A dashboard your whole team can use
+                  Integration examples for developers
                 </h2>
                 <p className="mt-4 text-lg text-gray-600">
-                  Manage multiple apps, schedule questions, export answers, and assign
-                  collaborators per app. Sign in to access the Integration page with live API
-                  examples for your environment.
+                  Sign in and open Integration for curl examples covering registration, sync,
+                  survey answers, feedback conversations, and promotions.
                 </p>
                 <ul className="mt-6 space-y-2 text-sm text-gray-600">
                   <li>• OpenAPI spec and mobile integration guide in the repo</li>
-                  <li>• Typed answer validation (ratings, choices, text, yes/no)</li>
-                  <li>• Health endpoints for production monitoring</li>
                 </ul>
               </div>
             </div>
@@ -203,12 +189,11 @@ export function LandingPage() {
         <section className="border-t border-gray-100 bg-blue-600 py-16 text-white">
           <div className="mx-auto max-w-6xl px-4 text-center sm:px-6">
             <h2 className="text-2xl font-bold sm:text-3xl">
-              Ready to add feedback to your product?
+              Open your Feedback Hub dashboard
             </h2>
-            <p className="mx-auto mt-4 max-w-xl text-blue-100">
-              Log in to create your first app, publish a question, and connect your mobile or
-              web client in minutes.
-            </p>
+            <Link href="/login" className="mt-4 inline-block rounded-lg bg-white px-5 py-2 font-medium text-blue-700 hover:bg-blue-50">
+              Sign in
+            </Link>
           </div>
         </section>
       </main>
