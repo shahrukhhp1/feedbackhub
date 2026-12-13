@@ -17,11 +17,11 @@ const assignmentColumns = {
 export function canAccessOrganizationPromotions(actorUserId: string) {
   return or(
     eq(organizations.ownerUserId, actorUserId),
-    exists(sql`select 1 from ${organizationMembers}
+    exists(sql`(select 1 from ${organizationMembers}
       where ${organizationMembers.organizationId} = ${organizations.id}
         and ${organizationMembers.userId} = ${actorUserId}
         and ${organizationMembers.role} = 'admin'
-        and ${organizationMembers.disabledAt} is null`),
+        and ${organizationMembers.disabledAt} is null)`),
   );
 }
 
