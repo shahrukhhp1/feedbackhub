@@ -6,8 +6,6 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
-import { admin } from "better-auth/plugins";
-import { defaultRoles, adminAc, userAc } from "better-auth/plugins/admin/access";
 import { getDb } from "@/server/db";
 import * as schema from "@/server/db/schema";
 import { getEnv } from "@/server/env";
@@ -51,7 +49,6 @@ export const auth = betterAuth({
   secret: env.AUTH_SECRET,
   baseURL: env.APP_BASE_URL,
   trustedOrigins,
-  disabledPaths: ["/admin/remove-user"],
   emailAndPassword: {
     enabled: true,
     disableSignUp: !sendEmail,
@@ -129,20 +126,16 @@ export const auth = betterAuth({
     },
   },
   plugins: [
-    admin({
-      roles: {
-        ...defaultRoles,
-        superadmin: adminAc,
-        admin: userAc,
-        viewer: userAc,
-      },
-      defaultRole: "admin",
-      adminRoles: ["superadmin"],
-    }),
     ...(sendEmail ? [emailSignup(sendEmail)] : []),
     nextCookies(),
     {
-      id: "email-normalization",
+      id: "account-policy",
+      async onRequest(request, ctx) {
+        const basePath = ctx.options.basePath ?? "/api/auth";
+        if (new URL(request.url).pathname.startsWith(`${basePath}/admin/`)) {
+          return { response: new Response(null, { status: 403 }) };
+        }
+      },
       hooks: {
         before: [
           {
@@ -150,7 +143,6 @@ export const auth = betterAuth({
               return (
                 ctx.path === "/sign-in/email" ||
                 ctx.path === "/sign-up/email" ||
-                ctx.path === "/admin/create-user" ||
                 ctx.path === "/request-password-reset" ||
                 ctx.path === "/reset-password"
               );
@@ -162,7 +154,8 @@ export const auth = betterAuth({
               if (ctx.path === "/sign-in/email" && typeof ctx.body?.email === "string") {
                 const user = await getUserByEmail(ctx.body.email);
                 if (user?.disabledAt) {
-                  throw new APIError("FORBIDDEN", {
+                  throw APIError.from("FORBIDDEN", {
+                    code: "ACCOUNT_DISABLED",
                     message: "Account is disabled",
                   });
                 }

@@ -57,7 +57,7 @@ Global superadmins bypass app membership checks. For other users, `appRole` gove
 - Team management prevents disabling or demoting the final active global superadmin.
 - After account creation, the Team page displays the generated temporary password for the superadmin to copy. The new user must change it on first login. Account creation does not send a welcome email. With SMTP configured, users can request a password reset link from the sign-in page.
 - Superadmins can use **Edit password** on any account in `/team` to set a new temporary password. The server stores a Better Auth password hash, revokes that account’s sessions, and requires a password change at the next sign-in.
-- With SMTP configured, public signup grants the global admin role after verification through a single-use email link. These users start with the standard organization and app quotas. Better Auth account-management actions require the superadmin role.
+- With SMTP configured, public signup grants the global admin role after verification through a single-use email link. These users start with the standard organization and app quotas. Account management is handled through Feedback Hub’s Team routes and requires the superadmin role.
 - Bootstrap creates `SUPERADMIN_EMAIL` if that email is absent, even if other admin accounts exist. It does not overwrite an existing account or password.
 
 See `src/server/services/app-members.service.ts`, `src/server/services/team.service.ts`, and `scripts/bootstrap-superadmin.mjs` for implementation.

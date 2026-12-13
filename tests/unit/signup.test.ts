@@ -1,5 +1,8 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { memoryAdapter } from "better-auth/adapters/memory";
+import { getSchema } from "better-auth/db";
+import { getTableColumns } from "drizzle-orm";
+import { account, session, user, verification } from "@/server/db/schema";
 
 const { pendingEmails, sendMail, storage } = vi.hoisted(() => ({
   pendingEmails: [] as Array<() => Promise<void>>,
@@ -28,6 +31,12 @@ it("creates a verified, scoped account only after redeeming the signup link", as
   vi.stubEnv("SMTP_PASSWORD", "synthetic-smtp-password");
   vi.stubEnv("SMTP_FROM", "feedback@example.com");
   const { auth } = await import("@/server/auth");
+  const authSchema = getSchema(auth.options);
+  for (const [table, definition] of Object.entries({ user, account, session, verification })) {
+    expect(Object.keys(getTableColumns(definition))).toEqual(
+      expect.arrayContaining(Object.keys(authSchema[table]!.fields)),
+    );
+  }
   const post = (path: string, body: object) =>
     auth.handler(new Request(`http://localhost:3000/api/auth${path}`, {
       method: "POST",

@@ -68,8 +68,9 @@ export function emailSignup(sendEmail: (to: string, subject: string, text: strin
             signupIdentifier(email, result.data.signupToken),
           );
           if (verification?.value !== email || verification.expiresAt.getTime() <= Date.now()) {
-            throw new APIError("BAD_REQUEST", {
-              message: "This signup link is invalid, expired, or already used. Check your email address or request a new link.",
+            throw APIError.from("BAD_REQUEST", {
+              code: "INVALID_SIGNUP_LINK",
+              message: "Check that you entered the same email address. If the link expired or was already used, request a new one.",
             });
           }
 

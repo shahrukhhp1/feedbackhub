@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { authClient } from "@/lib/auth-client";
+import { RATE_LIMIT_MESSAGE, SERVICE_ERROR_MESSAGE } from "@/lib/error-messages";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -30,22 +31,22 @@ export function EmailLinkForm({ signup = false }: { signup?: boolean }) {
           });
 
       if (result.error) {
-        if (signup) {
-          setError(result.error.status === 404
-            ? "Signup by email is unavailable. Contact Feedback Hub support for help."
-            : "Unable to request a signup link. Please try again.");
+        const code = "code" in result.error ? result.error.code : undefined;
+        if (result.error.status === 429) {
+          setError(RATE_LIMIT_MESSAGE);
+        } else if (signup && result.error.status === 404) {
+          setError("Signup by email is unavailable right now. Contact Feedback Hub support for help.");
+        } else if (code === "RESET_PASSWORD_DISABLED") {
+          setError("Password reset by email is unavailable right now. Contact Feedback Hub support for help.");
         } else {
-          const disabled = "code" in result.error && result.error.code === "RESET_PASSWORD_DISABLED";
-          setError(disabled
-            ? "Password reset by email is unavailable. Contact Feedback Hub support for help."
-            : "Unable to request a reset link. Please try again.");
+          setError(SERVICE_ERROR_MESSAGE);
         }
         return;
       }
 
       setSent(true);
     } catch {
-      setError("Unable to request an email link. Please try again.");
+      setError(SERVICE_ERROR_MESSAGE);
     } finally {
       setLoading(false);
     }
@@ -90,7 +91,7 @@ export function EmailLinkForm({ signup = false }: { signup?: boolean }) {
           />
         </div>
 
-        {error ? <p className="text-sm text-red-600">{error}</p> : null}
+        {error ? <p role="alert" className="text-sm text-red-600">{error}</p> : null}
 
         <Button type="submit" className="w-full" disabled={loading}>
           {loading ? "Sending…" : signup ? "Send signup link" : "Send reset link"}

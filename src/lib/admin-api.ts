@@ -1,3 +1,4 @@
+import { SERVICE_ERROR_MESSAGE } from "@/lib/error-messages";
 import type { ApiErrorResponse } from "@/shared/contracts/api";
 import type {
   Answer,
@@ -40,13 +41,15 @@ async function adminFetch<T>(path: string, options?: RequestInit): Promise<T> {
       ...options?.headers,
     },
     credentials: "include",
+  }).catch(() => {
+    throw new AdminApiError("INTERNAL_ERROR", SERVICE_ERROR_MESSAGE);
   });
 
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as ApiErrorResponse | null;
     throw new AdminApiError(
       body?.error?.code ?? "INTERNAL_ERROR",
-      body?.error?.message ?? res.statusText,
+      res.status >= 500 ? SERVICE_ERROR_MESSAGE : (body?.error?.message ?? SERVICE_ERROR_MESSAGE),
       body?.error?.requestId,
     );
   }
@@ -241,7 +244,7 @@ export const adminApi = {
       const body = (await res.json().catch(() => null)) as ApiErrorResponse | null;
       throw new AdminApiError(
         body?.error?.code ?? "INTERNAL_ERROR",
-        body?.error?.message ?? res.statusText,
+        res.status >= 500 ? SERVICE_ERROR_MESSAGE : (body?.error?.message ?? SERVICE_ERROR_MESSAGE),
         body?.error?.requestId,
       );
     }

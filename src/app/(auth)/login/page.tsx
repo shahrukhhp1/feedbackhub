@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { LoaderCircle } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
+import { RATE_LIMIT_MESSAGE, SERVICE_ERROR_MESSAGE } from "@/lib/error-messages";
 import { adminApi } from "@/lib/admin-api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,7 +25,16 @@ export default function LoginPage() {
       const result = await authClient.signIn.email({ email, password });
 
       if (result.error) {
-        setError(result.error.message ?? "Invalid email or password");
+        const { code, status } = result.error;
+        if (status === 429) {
+          setError(RATE_LIMIT_MESSAGE);
+        } else if (code === "ACCOUNT_DISABLED") {
+          setError("This account is disabled. Contact Feedback Hub support for help.");
+        } else if (status === 401) {
+          setError("The email or password is incorrect. Please try again.");
+        } else {
+          setError(SERVICE_ERROR_MESSAGE);
+        }
         return;
       }
 
@@ -32,8 +42,8 @@ export default function LoginPage() {
       window.location.assign(
         me.user.mustChangePassword ? "/change-password" : "/dashboard",
       );
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Sign in failed");
+    } catch {
+      setError(SERVICE_ERROR_MESSAGE);
     } finally {
       setLoading(false);
     }
@@ -75,7 +85,7 @@ export default function LoginPage() {
           />
         </div>
 
-        {error ? <p className="text-sm text-red-600">{error}</p> : null}
+        {error ? <p role="alert" className="text-sm text-red-600">{error}</p> : null}
 
         <Button type="submit" className="w-full" disabled={loading} aria-busy={loading}>
           {loading ? (

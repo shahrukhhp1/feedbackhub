@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { authClient } from "@/lib/auth-client";
+import { RATE_LIMIT_MESSAGE, SERVICE_ERROR_MESSAGE } from "@/lib/error-messages";
 import { ADMIN_PASSWORD_MIN_LENGTH, ADMIN_PASSWORD_MAX_LENGTH } from "@/shared/constants";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,11 +18,13 @@ function PasswordLinkForm({ signup }: { signup: boolean }) {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [showNewLink, setShowNewLink] = useState(false);
   const [loading, setLoading] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    setShowNewLink(false);
 
     if (!token) {
       setError("This link is missing or invalid.");
@@ -29,12 +32,12 @@ function PasswordLinkForm({ signup }: { signup: boolean }) {
     }
 
     if (password.length < ADMIN_PASSWORD_MIN_LENGTH) {
-      setError(`Password must be at least ${ADMIN_PASSWORD_MIN_LENGTH} characters`);
+      setError(`Use at least ${ADMIN_PASSWORD_MIN_LENGTH} characters for your password.`);
       return;
     }
 
     if (password !== confirmPassword) {
-      setError("Passwords do not match");
+      setError("The passwords don’t match. Enter the same password in both fields.");
       return;
     }
 
@@ -49,7 +52,19 @@ function PasswordLinkForm({ signup }: { signup: boolean }) {
         : await authClient.resetPassword({ newPassword: password, token });
 
       if (result.error) {
-        setError(result.error.message ?? (signup ? "Failed to create your account." : "Failed to reset password."));
+        const code = "code" in result.error ? result.error.code : undefined;
+        if (code === "INVALID_SIGNUP_LINK" || code === "INVALID_TOKEN") {
+          setError(signup
+            ? "Enter the email address you signed up with. If the link expired or was already used, request a new one."
+            : "This reset link has expired or was already used. Request a new one.");
+          setShowNewLink(true);
+        } else if (code === "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL") {
+          setError("You already have an account with this email. Go back to sign in.");
+        } else if (result.error.status === 429) {
+          setError(RATE_LIMIT_MESSAGE);
+        } else {
+          setError(SERVICE_ERROR_MESSAGE);
+        }
         return;
       }
 
@@ -59,7 +74,7 @@ function PasswordLinkForm({ signup }: { signup: boolean }) {
         router.push("/login");
       }
     } catch {
-      setError("Something went wrong. Please try again.");
+      setError(SERVICE_ERROR_MESSAGE);
     } finally {
       setLoading(false);
     }
@@ -72,11 +87,6 @@ function PasswordLinkForm({ signup }: { signup: boolean }) {
         <p className="mt-1 text-sm text-gray-500">
           {token ? "Choose a new password for your Feedback Hub account." : "This link is missing, invalid, or expired."}
         </p>
-        {!token && (
-          <Link href={signup ? "/signup" : "/forgot-password"} className="mt-2 inline-block text-sm text-blue-600 hover:text-blue-700">
-            {signup ? "Request a new signup link" : "Request a new reset link"}
-          </Link>
-        )}
       </div>
 
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
@@ -120,7 +130,12 @@ function PasswordLinkForm({ signup }: { signup: boolean }) {
           />
         </div>
 
-        {error ? <p className="text-sm text-red-600">{error}</p> : null}
+        {error ? <p role="alert" className="text-sm text-red-600">{error}</p> : null}
+        {(!token || showNewLink) && (
+          <Link href={signup ? "/signup" : "/forgot-password"} className="inline-block text-sm text-blue-600 hover:text-blue-700">
+            {signup ? "Request a new signup link" : "Request a new reset link"}
+          </Link>
+        )}
 
         <Button type="submit" className="w-full" disabled={loading || !token}>
           {loading ? "Saving…" : signup ? "Create account" : "Reset password"}
