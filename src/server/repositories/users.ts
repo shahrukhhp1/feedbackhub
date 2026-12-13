@@ -8,13 +8,39 @@ import type { Role } from "@/shared/constants";
 export type User = typeof user.$inferSelect;
 export type NewUser = typeof user.$inferInsert;
 
+const userColumns = sql`
+  id, name, email, email_verified AS "emailVerified", image,
+  created_at AS "createdAt", updated_at AS "updatedAt", role,
+  is_vip AS "isVip", must_change_password AS "mustChangePassword", disabled_at AS "disabledAt"
+`;
+
+type SqlUser = Omit<User, "createdAt" | "updatedAt" | "disabledAt"> & {
+  createdAt: string;
+  updatedAt: string;
+  disabledAt: string | null;
+};
+
+function mapUser(row: SqlUser): User {
+  return {
+    ...row,
+    createdAt: new Date(row.createdAt),
+    updatedAt: new Date(row.updatedAt),
+    disabledAt: row.disabledAt ? new Date(row.disabledAt) : null,
+  };
+}
+
 export async function listUsers(): Promise<User[]> {
-  return getDb().select().from(user).orderBy(user.name);
+  const rows = await getDb().execute<SqlUser>(sql`
+    SELECT ${userColumns} FROM "user" ORDER BY name
+  `);
+  return rows.map(mapUser);
 }
 
 export async function getUserById(id: string): Promise<User | undefined> {
-  const [found] = await getDb().select().from(user).where(eq(user.id, id)).limit(1);
-  return found;
+  const [found] = await getDb().execute<SqlUser>(sql`
+    SELECT ${userColumns} FROM "user" WHERE id = ${id} LIMIT 1
+  `);
+  return found && mapUser(found);
 }
 
 export async function getUserByEmail(email: string): Promise<User | undefined> {
@@ -28,30 +54,34 @@ export async function createUser(data: NewUser): Promise<User> {
 }
 
 export async function disableUser(id: string): Promise<User | undefined> {
-  const [updated] = await getDb()
-    .update(user)
-    .set({ disabledAt: new Date(), updatedAt: new Date() })
-    .where(eq(user.id, id))
-    .returning();
-  return updated;
+  const disabledAt = new Date().toISOString();
+  const updatedAt = new Date().toISOString();
+  const [updated] = await getDb().execute<SqlUser>(sql`
+    UPDATE "user" SET disabled_at = ${disabledAt}, updated_at = ${updatedAt}
+    WHERE id = ${id}
+    RETURNING ${userColumns}
+  `);
+  return updated && mapUser(updated);
 }
 
 export async function enableUser(id: string): Promise<User | undefined> {
-  const [updated] = await getDb()
-    .update(user)
-    .set({ disabledAt: null, updatedAt: new Date() })
-    .where(eq(user.id, id))
-    .returning();
-  return updated;
+  const [updated] = await getDb().execute<SqlUser>(sql`
+    UPDATE "user" SET disabled_at = NULL, updated_at = ${new Date().toISOString()}
+    WHERE id = ${id}
+    RETURNING ${userColumns}
+  `);
+  return updated && mapUser(updated);
 }
 
 export async function updateUserRole(id: string, role: Role): Promise<User | undefined> {
-  const [updated] = await getDb()
-    .update(user)
-    .set({ role, ...(role === "admin" ? {} : { isVip: false }), updatedAt: new Date() })
-    .where(eq(user.id, id))
-    .returning();
-  return updated;
+  const [updated] = await getDb().execute<SqlUser>(sql`
+    UPDATE "user"
+    SET role = ${role}, updated_at = ${new Date().toISOString()}
+        ${role === "admin" ? sql`` : sql`, is_vip = FALSE`}
+    WHERE id = ${id}
+    RETURNING ${userColumns}
+  `);
+  return updated && mapUser(updated);
 }
 
 export async function clearMustChangePassword(id: string): Promise<User | undefined> {
@@ -64,10 +94,9 @@ export async function clearMustChangePassword(id: string): Promise<User | undefi
 }
 
 export async function countActiveSuperadmins(): Promise<number> {
-  const rows = await getDb()
-    .select({ id: user.id })
-    .from(user)
-    .where(and(eq(user.role, "superadmin"), isNull(user.disabledAt)));
+  const rows = await getDb().execute(sql`
+    SELECT id FROM "user" WHERE role = 'superadmin' AND disabled_at IS NULL
+  `);
   return rows.length;
 }
 
@@ -80,11 +109,12 @@ export async function getAdminUsers(): Promise<User[]> {
 }
 
 export async function updateAdminVip(id: string, isVip: boolean): Promise<User | undefined> {
-  const [updated] = await getDb().update(user)
-    .set({ isVip, updatedAt: new Date() })
-    .where(and(eq(user.id, id), eq(user.role, "admin")))
-    .returning();
-  return updated;
+  const [updated] = await getDb().execute<SqlUser>(sql`
+    UPDATE "user" SET is_vip = ${isVip}, updated_at = ${new Date().toISOString()}
+    WHERE id = ${id} AND role = 'admin'
+    RETURNING ${userColumns}
+  `);
+  return updated && mapUser(updated);
 }
 
 export async function listMemberEmailSuggestions(prefix: string, actorUserId: string, actorRole: Role) {

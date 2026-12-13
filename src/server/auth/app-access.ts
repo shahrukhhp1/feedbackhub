@@ -2,7 +2,7 @@ import "server-only";
 
 import { ApiError } from "@/server/errors";
 import {
-  getAppMember,
+  getAccessibleAppMember,
   listAppIdsForUser,
 } from "@/server/repositories/app-members";
 import type { AppMemberRole, Role } from "@/shared/constants";
@@ -29,7 +29,7 @@ export async function getUserAppRole(
   if (isGlobalSuperadmin(globalRole)) {
     return "admin";
   }
-  const member = await getAppMember(appId, userId);
+  const member = await getAccessibleAppMember(appId, userId);
   return (member?.appRole as AppMemberRole | undefined) ?? null;
 }
 
@@ -39,7 +39,7 @@ export async function assertCanViewApp(
   appId: string,
 ): Promise<void> {
   if (isGlobalSuperadmin(globalRole)) return;
-  const member = await getAppMember(appId, userId);
+  const member = await getAccessibleAppMember(appId, userId);
   if (!member) {
     throw new ApiError("FORBIDDEN", "You do not have access to this app");
   }
@@ -51,7 +51,7 @@ export async function assertCanManageApp(
   appId: string,
 ): Promise<void> {
   if (isGlobalSuperadmin(globalRole)) return;
-  const member = await getAppMember(appId, userId);
+  const member = await getAccessibleAppMember(appId, userId);
   if (!member || member.appRole !== "admin") {
     throw new ApiError("FORBIDDEN", "You do not have permission to manage this app");
   }

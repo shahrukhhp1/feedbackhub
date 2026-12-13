@@ -15,6 +15,7 @@ import {
   varchar,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
+import type { OrganizationMemberRole } from "@/shared/constants";
 
 // ─── Better Auth tables ───────────────────────────────────────────────────────
 
@@ -89,10 +90,13 @@ export const organizationMembers = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
+    role: varchar("role", { length: 20 }).$type<OrganizationMemberRole>().notNull().default("admin"),
+    disabledAt: timestamp("disabled_at", { withTimezone: true }),
     createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
+    check("organization_members_role_check", sql`${table.role} IN ('admin', 'developer', 'viewer')`),
     primaryKey({ name: "organization_members_pk", columns: [table.organizationId, table.userId] }),
     index("organization_members_user_id_idx").on(table.userId),
   ],

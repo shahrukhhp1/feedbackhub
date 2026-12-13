@@ -1,15 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { adminApi } from "@/lib/admin-api";
-import type { TeamUser } from "@/lib/admin-types";
+import type { OrganizationTeam, TeamUser } from "@/lib/admin-types";
 import { formatDate } from "@/lib/format";
 import {
   ADMIN_PASSWORD_MAX_LENGTH,
   ADMIN_PASSWORD_MIN_LENGTH,
   ROLES,
+  type OrganizationMemberRole,
   type Role,
 } from "@/shared/constants";
 import { Badge } from "@/components/ui/badge";
@@ -32,17 +33,21 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { OrganizationRoleOptions, OrganizationTeamSection } from "@/components/team/organization-team-section";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import {
   EmptyState,
   ErrorState,
   LoadingState,
-  PermissionDeniedState,
 } from "@/components/shared/page-states";
 
 export default function TeamPage() {
   const { data: session } = authClient.useSession();
   const [users, setUsers] = useState<TeamUser[]>([]);
+  const [organizations, setOrganizations] = useState<OrganizationTeam[]>([]);
+  const [moveUser, setMoveUser] = useState<{ id: string; email: string; from: string | null } | null>(null);
+  const [destination, setDestination] = useState("");
+  const [destinationRole, setDestinationRole] = useState<OrganizationMemberRole>("viewer");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
@@ -66,22 +71,21 @@ export default function TeamPage() {
 
   const isSuperadmin = session?.user?.role === "superadmin";
 
-  useEffect(() => {
-    if (isSuperadmin) void load();
-  }, [isSuperadmin]);
+  const load = useCallback(() => Promise.all([
+    isSuperadmin ? adminApi.listTeam() : Promise.resolve({ items: [] }),
+    adminApi.listOrganizationTeams(),
+  ])
+    .then(([team, roster]) => {
+      setUsers(team.items);
+      setOrganizations(roster.items);
+      setError(null);
+    })
+    .catch((err: unknown) => setError(err instanceof Error ? err.message : "Failed to load team"))
+    .finally(() => setLoading(false)), [isSuperadmin]);
 
-  async function load() {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await adminApi.listTeam();
-      setUsers(data.items);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load team");
-    } finally {
-      setLoading(false);
-    }
-  }
+  useEffect(() => {
+    if (session?.user.id) void load();
+  }, [load, session?.user.id]);
 
   async function handleCreate() {
     setCreateError(null);
@@ -149,7 +153,7 @@ export default function TeamPage() {
     setActionLoading(true);
     try {
       await adminApi.deleteTeamUser(userId);
-      setUsers((current) => current.filter((user) => user.id !== userId));
+      await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to delete user");
     } finally {
@@ -192,11 +196,82 @@ export default function TeamPage() {
     }
   }
 
-  if (!isSuperadmin) return <PermissionDeniedState />;
+  const assignedUsers = new Set(organizations.flatMap((organization) =>
+    organization.members.map((member) => member.userId),
+  ));
+  const unassignedUsers = isSuperadmin ? users.filter((user) => !assignedUsers.has(user.id)) : [];
+
+  function openMove(user: { id: string; email: string }, from: string | null, role: OrganizationMemberRole) {
+    setDestination("");
+    setDestinationRole(role);
+    setMoveUser({ id: user.id, email: user.email, from });
+  }
+
+  async function handleMove(event: React.FormEvent) {
+    event.preventDefault();
+    if (!moveUser || !destination) return;
+    setActionLoading(true);
+    setError(null);
+    try {
+      await adminApi.moveOrganizationTeamMember(moveUser.id, moveUser.from, destination, destinationRole);
+      setMoveUser(null);
+      await load();
+    } catch (err) {
+      setMoveUser(null);
+      setError(err instanceof Error ? err.message : "Failed to change organization.");
+    } finally {
+      setActionLoading(false);
+    }
+  }
+
+  function globalRoleControl(user: TeamUser) {
+    return (
+      <Select value={user.role} onValueChange={(value) => void handleRoleChange(user.id, value as Role)}>
+        <SelectTrigger className="h-8 w-32" aria-label={`Global role for ${user.email}`}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {ROLES.map((role) => <SelectItem key={role} value={role}>{role}</SelectItem>)}
+        </SelectContent>
+      </Select>
+    );
+  }
+
+  function vipControl(user: TeamUser) {
+    if (user.role !== "admin") return null;
+    return (
+      <Button size="sm" variant="outline" aria-pressed={user.isVip}
+        aria-label={user.isVip ? `Remove VIP from ${user.name}` : `Mark ${user.name} as VIP`}
+        onClick={() => void handleVipChange(user)} disabled={actionLoading}>
+        {user.isVip ? "Remove VIP" : "Mark VIP"}
+      </Button>
+    );
+  }
+
+  function accountActions(user: TeamUser) {
+    return (
+      <>
+        <Button variant="ghost" size="sm" onClick={() => setPasswordUser(user)}>
+          Edit password
+        </Button>
+        {user.disabledAt ? (
+          <Button variant="ghost" size="sm" onClick={() => void handleEnable(user.id)}>Enable account</Button>
+        ) : (
+          <Button variant="ghost" size="sm" onClick={() => setConfirmDisable(user.id)}>Disable account</Button>
+        )}
+        {user.id !== session?.user?.id && (
+          <Button variant="ghost" size="sm" className="text-red-600" disabled={actionLoading}
+            onClick={() => setConfirmDelete(user)}>
+            Delete permanently
+          </Button>
+        )}
+      </>
+    );
+  }
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-end">
+      {isSuperadmin && <div className="flex justify-end">
         <Button
           onClick={() => {
             setCreateError(null);
@@ -206,7 +281,7 @@ export default function TeamPage() {
           <Plus className="h-4 w-4" />
           Add user
         </Button>
-      </div>
+      </div>}
 
       {createdCredentials ? (
         <div className="rounded-lg border border-amber-200 bg-amber-50 p-4">
@@ -223,106 +298,120 @@ export default function TeamPage() {
         <p role="status" className="text-sm">Password updated for {passwordUpdatedFor}.</p>
       ) : null}
 
-      {error && users.length > 0 && <p role="alert" className="text-sm text-red-600">{error}</p>}
-
+      {error && (organizations.length > 0 || users.length > 0) && (
+        <p role="alert" className="text-sm text-red-600">{error}</p>
+      )}
       {loading ? (
         <LoadingState />
-      ) : error && users.length === 0 ? (
+      ) : error && organizations.length === 0 && users.length === 0 ? (
         <ErrorState message={error} onRetry={() => void load()} />
-      ) : users.length === 0 ? (
-        <EmptyState title="No team members" description="Add admin users to manage Feedback Hub." />
       ) : (
-        <div className="rounded-lg border border-gray-200">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Name</TableHead>
-                <TableHead>Email</TableHead>
-                <TableHead>Role</TableHead>
-                <TableHead>VIP</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Created</TableHead>
-                <TableHead />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {users.map((user) => (
-                <TableRow key={user.id}>
-                  <TableCell className="font-medium">{user.name}</TableCell>
-                  <TableCell>{user.email}</TableCell>
-                  <TableCell>
-                    <Select
-                      value={user.role}
-                      onValueChange={(value) => void handleRoleChange(user.id, value as Role)}
-                    >
-                      <SelectTrigger className="h-8 w-32">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {ROLES.map((r) => (
-                          <SelectItem key={r} value={r}>
-                            {r}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </TableCell>
-                  <TableCell>
-                    {user.role === "admin" && (
-                      <Button size="sm" variant="outline" aria-pressed={user.isVip}
-                        aria-label={user.isVip ? `Remove VIP from ${user.name}` : `Mark ${user.name} as VIP`}
-                        onClick={() => void handleVipChange(user)} disabled={actionLoading}>
-                        {user.isVip ? "Remove VIP" : "Mark VIP"}
+        <>
+          {organizations.map((organization) => (
+            <OrganizationTeamSection key={organization.id} organization={organization} onChange={() => void load()}
+              accountActions={isSuperadmin ? (member) => {
+                const account = users.find((user) => user.id === member.userId);
+                if (!account) return null;
+                const memberRole = member.role;
+                return (
+                  <>
+                    {memberRole !== "owner" && organizations.length > 1 && (
+                      <Button variant="ghost" size="sm" onClick={() => openMove(account, organization.id, memberRole)}>
+                        Change organization
                       </Button>
                     )}
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant={user.disabledAt ? "destructive" : "success"}>
-                      {user.disabledAt ? "Disabled" : "Active"}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-gray-500">{formatDate(user.createdAt)}</TableCell>
-                  <TableCell>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      aria-label={`Edit password for ${user.email}`}
-                      onClick={() => setPasswordUser(user)}
-                    >
-                      Edit password
-                    </Button>
-                    {user.disabledAt ? (
-                      <Button variant="ghost" size="sm" onClick={() => void handleEnable(user.id)}>
-                        Enable
-                      </Button>
-                    ) : (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="text-red-600"
-                        onClick={() => setConfirmDisable(user.id)}
-                      >
-                        Disable
-                      </Button>
-                    )}
-                    {user.id !== session?.user?.id && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="text-red-600"
-                        disabled={actionLoading}
-                        onClick={() => setConfirmDelete(user)}
-                      >
-                        Delete permanently
-                      </Button>
-                    )}
-                  </TableCell>
+                    {globalRoleControl(account)}
+                    {vipControl(account)}
+                    {accountActions(account)}
+                  </>
+                );
+              } : undefined}
+            />
+          ))}
+          {organizations.length === 0 && !isSuperadmin && (
+            <EmptyState title="No organizations" description="Your organizations will appear here after you join or create one." />
+          )}
+        </>
+      )}
+
+      {isSuperadmin && !loading && unassignedUsers.length > 0 && (
+        <div className="space-y-2">
+          <h2 className="text-lg font-medium">Without an organization</h2>
+          <div className="rounded-lg border border-gray-200">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Name</TableHead>
+                  <TableHead>Email</TableHead>
+                  <TableHead>Role</TableHead>
+                  <TableHead>VIP</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Created</TableHead>
+                  <TableHead />
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {unassignedUsers.map((user) => (
+                  <TableRow key={user.id}>
+                    <TableCell className="font-medium">{user.name}</TableCell>
+                    <TableCell>{user.email}</TableCell>
+                    <TableCell>
+                      {globalRoleControl(user)}
+                    </TableCell>
+                    <TableCell>
+                      {vipControl(user)}
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant={user.disabledAt ? "destructive" : "success"}>
+                        {user.disabledAt ? "Disabled" : "Active"}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-gray-500">{formatDate(user.createdAt)}</TableCell>
+                    <TableCell>
+                      {organizations.length > 0 && (
+                        <Button variant="ghost" size="sm" onClick={() => openMove(user, null, "viewer")}>
+                          Assign organization
+                        </Button>
+                      )}
+                      {accountActions(user)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
         </div>
       )}
+
+      <Dialog open={!!moveUser} onOpenChange={(open) => !open && !actionLoading && setMoveUser(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{moveUser?.from ? "Change organization" : "Assign organization"}</DialogTitle>
+            <DialogDescription>Choose an organization and role for {moveUser?.email}.</DialogDescription>
+          </DialogHeader>
+          <form className="space-y-3" onSubmit={(event) => void handleMove(event)}>
+            <div className="space-y-1">
+              <Label htmlFor="destination">Organization</Label>
+              <select id="destination" className="block h-9 w-full rounded-md border px-2" required
+                value={destination} onChange={(event) => setDestination(event.target.value)}>
+                <option value="">Choose an organization</option>
+                {organizations.filter((organization) => organization.id !== moveUser?.from)
+                  .map((organization) => <option key={organization.id} value={organization.id}>{organization.name}</option>)}
+              </select>
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="destination-role">Organization role</Label>
+              <select id="destination-role" className="block h-9 w-full rounded-md border px-2" value={destinationRole}
+                onChange={(event) => setDestinationRole(event.target.value as OrganizationMemberRole)}>
+                <OrganizationRoleOptions />
+              </select>
+            </div>
+            <DialogFooter>
+              <Button type="submit" disabled={actionLoading || !destination}>Save organization</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent>

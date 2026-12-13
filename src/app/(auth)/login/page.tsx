@@ -39,9 +39,14 @@ export default function LoginPage() {
       }
 
       const me = await adminApi.getMe();
-      window.location.assign(
-        me.user.mustChangePassword ? "/change-password" : "/dashboard",
-      );
+      const invitation = new URLSearchParams(window.location.hash.slice(1)).get("invite");
+      let destination = "/dashboard";
+      if (me.user.mustChangePassword) {
+        destination = "/change-password";
+      } else if (invitation && /^[A-Za-z0-9_-]{43}$/.test(invitation)) {
+        destination = `/signup/complete?invite=${encodeURIComponent(invitation)}`;
+      }
+      window.location.assign(new URL(destination, window.location.origin));
     } catch {
       setError(SERVICE_ERROR_MESSAGE);
     } finally {

@@ -1,7 +1,6 @@
 import "server-only";
 
 import { after } from "next/server";
-import { createTransport } from "nodemailer";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware } from "better-auth/api";
@@ -13,33 +12,13 @@ import { logger } from "@/server/logging/logger";
 import { getUserByEmail } from "@/server/repositories/users";
 import { normalizeEmail } from "@/server/security/crypto";
 import { ADMIN_PASSWORD_MAX_LENGTH, ADMIN_PASSWORD_MIN_LENGTH } from "@/shared/constants";
+import { sendEmail as smtpSendEmail } from "./email";
 import { emailSignup } from "./signup";
 import { buildAuthTrustedOrigins } from "./trusted-origins";
 
 const env = getEnv();
+const sendEmail = smtpSendEmail;
 const trustedOrigins = buildAuthTrustedOrigins(env.APP_BASE_URL, env.AUTH_TRUSTED_ORIGINS);
-
-const smtp = env.SMTP_HOST && env.SMTP_FROM && env.SMTP_USER && env.SMTP_PASSWORD
-  ? {
-      from: env.SMTP_FROM,
-      transport: createTransport({
-        host: env.SMTP_HOST,
-        port: env.SMTP_PORT ?? 587,
-        secure: env.SMTP_PORT === 465,
-        requireTLS: env.SMTP_PORT !== 465,
-        auth: { user: env.SMTP_USER, pass: env.SMTP_PASSWORD },
-        connectionTimeout: 10_000,
-        greetingTimeout: 10_000,
-        socketTimeout: 15_000,
-      }),
-    }
-  : undefined;
-
-const sendEmail = smtp
-  ? async (to: string, subject: string, text: string) => {
-      await smtp.transport.sendMail({ from: smtp.from, to, subject, text });
-    }
-  : undefined;
 
 export const auth = betterAuth({
   database: drizzleAdapter(getDb(), {

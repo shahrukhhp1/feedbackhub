@@ -1,6 +1,6 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { getDb, type Database } from "@/server/db";
-import { appMembers, user } from "@/server/db/schema";
+import { appMembers, apps, organizationMembers, user } from "@/server/db/schema";
 import type { AppMemberRole } from "@/shared/constants";
 
 export type AppMember = typeof appMembers.$inferSelect;
@@ -28,6 +28,13 @@ export async function getAppMember(appId: string, userId: string): Promise<AppMe
   return member;
 }
 
+export async function getAccessibleAppMember(appId: string, userId: string): Promise<AppMember | undefined> {
+  const [member] = await getDb().select().from(appMembers)
+    .where(and(eq(appMembers.appId, appId), eq(appMembers.userId, userId), canAccessAssignedApp(userId)))
+    .limit(1);
+  return member;
+}
+
 export async function listAppMembers(appId: string): Promise<AppMemberWithUser[]> {
   return getDb()
     .select({
@@ -45,11 +52,21 @@ export async function listAppMembers(appId: string): Promise<AppMemberWithUser[]
     .orderBy(user.name);
 }
 
+export function canAccessAssignedApp(userId: string) {
+  return sql`not exists (
+    select 1 from ${apps}
+    join ${organizationMembers} on ${organizationMembers.organizationId} = ${apps.organizationId}
+    where ${apps.id} = ${appMembers.appId}
+      and ${organizationMembers.userId} = ${userId}
+      and ${organizationMembers.disabledAt} is not null
+  )`;
+}
+
 export async function listAppIdsForUser(userId: string): Promise<string[]> {
   const rows = await getDb()
     .select({ appId: appMembers.appId })
     .from(appMembers)
-    .where(eq(appMembers.userId, userId));
+    .where(and(eq(appMembers.userId, userId), canAccessAssignedApp(userId)));
   return rows.map((row) => row.appId);
 }
 

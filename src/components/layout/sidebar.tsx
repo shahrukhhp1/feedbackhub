@@ -38,7 +38,7 @@ const navItems: NavItem[] = [
   { href: "/organizations", label: "Organizations", icon: Building2, adminOnly: true },
   { href: "/promotions", label: "Promotions", icon: Megaphone, adminOnly: true },
   { href: "/answers", label: "Answers", icon: ClipboardList },
-  { href: "/team", label: "Team", icon: Users, superadminOnly: true },
+  { href: "/team", label: "Team", icon: Users },
   { href: "/audit-log", label: "Audit log", icon: ScrollText, superadminOnly: true },
   { href: "/settings", label: "Settings", icon: Settings },
 ];

@@ -28,13 +28,14 @@ export default async function OrganizationMembersPage({ params }: {
       </Link>
       <h1 className="text-2xl font-semibold">{organization.name} members</h1>
       <p className="text-sm text-gray-600">
-        Organization admins can create, edit, publish, and unpublish promotions. App access is managed separately.
+        Manage invitations, roles, and suspensions from the Team page. Organization admins can also manage promotions.
       </p>
+      <Link href="/team" className="text-sm underline">Open Team</Link>
       <AddOrganizationMemberForm organizationId={organization.id} />
       <section className="space-y-2" aria-labelledby="organization-admins">
-        <h2 id="organization-admins" className="text-lg font-medium">Organization admins</h2>
+        <h2 id="organization-admins" className="text-lg font-medium">Organization members</h2>
         {members.length === 0 ? (
-          <p className="text-sm text-gray-600">No additional admins.</p>
+          <p className="text-sm text-gray-600">No additional members.</p>
         ) : (
           <ul className="divide-y rounded-md border bg-white">
             {members.map((member) => (
@@ -42,7 +43,8 @@ export default async function OrganizationMembersPage({ params }: {
                 <div>
                   <p className="font-medium">{member.name}</p>
                   <p className="text-gray-600">{member.email}</p>
-                  {(member.disabledAt || member.role !== "admin") && (
+                  <p className="capitalize text-gray-600">{member.organizationRole}</p>
+                  {(member.disabledAt || member.organizationDisabledAt) && (
                     <p className="text-gray-600">Access inactive</p>
                   )}
                 </div>

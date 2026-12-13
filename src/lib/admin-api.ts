@@ -14,13 +14,14 @@ import type {
   Message,
   Organization,
   OrganizationApp,
+  OrganizationTeam,
   PaginatedResult,
   Question,
   TeamUser,
 } from "@/lib/admin-types";
 import type { PromotionDetailsInput } from "@/server/validation/promotions";
 import type { SearchAnswersInput } from "@/server/validation/admin";
-import type { Role, AppMemberRole } from "@/shared/constants";
+import type { Role, AppMemberRole, OrganizationMemberRole } from "@/shared/constants";
 
 export class AdminApiError extends Error {
   constructor(
@@ -250,6 +251,29 @@ export const adminApi = {
     }
     return res.blob();
   },
+
+  listOrganizationTeams: () => adminFetch<{ items: OrganizationTeam[] }>("/api/admin/team/organizations"),
+
+  inviteOrganizationTeamMember: (organizationId: string, email: string, role: OrganizationMemberRole) =>
+    adminFetch<{ success: true }>("/api/admin/team/organizations", {
+      method: "POST", body: JSON.stringify({ organizationId, email, role }),
+    }),
+
+  updateOrganizationTeamMember: (organizationId: string, userId: string,
+    change: { role: OrganizationMemberRole } | { disabled: boolean }) =>
+    adminFetch<{ success: true }>("/api/admin/team/organizations", {
+      method: "PATCH", body: JSON.stringify({ organizationId, userId, ...change }),
+    }),
+
+  moveOrganizationTeamMember: (userId: string, from: string | null, to: string, role: OrganizationMemberRole) =>
+    adminFetch<{ success: true }>("/api/admin/team/organizations", {
+      method: "PUT", body: JSON.stringify({ userId, from, to, role }),
+    }),
+
+  acceptOrganizationInvitation: (token: string) =>
+    adminFetch<{ success: true }>("/api/admin/team/invitations", {
+      method: "POST", body: JSON.stringify({ token }),
+    }),
 
   listTeam: () => adminFetch<{ items: TeamUser[] }>("/api/admin/team"),
 

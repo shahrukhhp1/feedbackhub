@@ -208,7 +208,7 @@ TRUST_PROXY=true
 COOKIE_SECURE=true
 ```
 
-To enable **Create an account** and **Forgot password**, set `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`, and `SMTP_FROM` in the hosting environment. Set `SMTP_PORT` if your provider uses a port other than 587. Use a sender address authorized by your SMTP provider and set `APP_BASE_URL` to the public HTTPS URL so email links lead back to your deployment. Signup links expire after 30 minutes. After verifying their email and choosing a password, new users can create one organization and up to five apps.
+To enable **Create an account**, **Forgot password**, and organization invitations, set `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`, and `SMTP_FROM` in the hosting environment. Set `SMTP_PORT` if your provider uses a port other than 587. Use a sender address authorized by your SMTP provider and set `APP_BASE_URL` to the public HTTPS URL so email links lead back to your deployment. Signup links expire after 30 minutes. After verifying their email and choosing a password, new users can create one organization and up to five apps.
 
 ### 3. Build and deploy
 

@@ -1,4 +1,4 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { ApiError } from "@/server/api/errors";
 import { getDb, type Database } from "@/server/db";
 import { organizationMembers, organizations, user } from "@/server/db/schema";
@@ -22,6 +22,8 @@ export async function getOrganizationMembers(organizationId: string, ownerUserId
     name: user.name,
     email: user.email,
     role: user.role,
+    organizationRole: organizationMembers.role,
+    organizationDisabledAt: organizationMembers.disabledAt,
     disabledAt: user.disabledAt,
   }).from(organizationMembers)
     .innerJoin(organizations, eq(organizations.id, organizationMembers.organizationId))
@@ -77,6 +79,17 @@ export async function deleteOrganizationMember(
 ) {
   return getDb().transaction(async (tx) => {
     await lockManagedOrganization(tx, organizationId, ownerUserId);
+    const [suspendedWithApps] = await tx.execute(sql`
+      SELECT 1 FROM organization_members AS member
+      JOIN apps ON apps.organization_id = member.organization_id
+      JOIN app_members ON app_members.app_id = apps.id AND app_members.user_id = member.user_id
+      WHERE member.organization_id = ${organizationId} AND member.user_id = ${userId}
+        AND member.disabled_at IS NOT NULL
+      LIMIT 1
+    `);
+    if (suspendedWithApps) {
+      throw ApiError.conflict("Remove the user’s assigned apps before removing this suspended membership.");
+    }
     const [removed] = await tx.delete(organizationMembers).where(and(
       eq(organizationMembers.organizationId, organizationId),
       eq(organizationMembers.userId, userId),

@@ -3,6 +3,7 @@ import type {
   AppMemberRole,
   AppStatus,
   ConversationStatus,
+  OrganizationMemberRole,
   QuestionStatus,
   Role,
 } from "@/shared/constants";
@@ -168,3 +169,21 @@ export type OrganizationApp = {
   slug: string;
   organizationId: string | null;
 };
+
+
+export interface OrganizationTeamMember {
+  userId: string;
+  name: string;
+  email: string;
+  role: OrganizationMemberRole | "owner";
+  disabled: boolean;
+  accountDisabled: boolean;
+  canManage: boolean;
+}
+
+export interface OrganizationTeam {
+  id: string;
+  name: string;
+  canManage: boolean;
+  members: OrganizationTeamMember[];
+}

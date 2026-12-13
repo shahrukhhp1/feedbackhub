@@ -2,11 +2,9 @@ import "server-only";
 
 import { randomUUID } from "crypto";
 import { hashPassword } from "better-auth/crypto";
-import { and, eq, inArray, like, ne, notExists, or } from "drizzle-orm";
-import { alias } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import { ApiError } from "@/server/api/errors";
 import { getDb } from "@/server/db";
-import { account, appMembers, apps, auditLogs, organizations, session, user, verification } from "@/server/db/schema";
 import {
   countActiveSuperadmins,
   disableUser,
@@ -35,7 +33,9 @@ export async function createTeamUser(
   const email = normalizeEmail(input.email);
   const db = getDb();
 
-  const [existing] = await db.select({ id: user.id }).from(user).where(eq(user.email, email)).limit(1);
+  const [existing] = await db.execute(sql`
+    SELECT id FROM "user" WHERE email = ${email} LIMIT 1
+  `);
   if (existing) {
     throw ApiError.conflict("A user with this email already exists");
   }
@@ -43,29 +43,18 @@ export async function createTeamUser(
   const tempPassword = generateTempPassword();
   const passwordHash = await hashPassword(tempPassword);
   const userId = randomUUID();
-  const now = new Date();
+  const now = new Date().toISOString();
 
   await db.transaction(async (tx) => {
-    await tx.insert(user).values({
-      id: userId,
-      name: input.name,
-      email,
-      emailVerified: true,
-      role: input.role,
-      mustChangePassword: true,
-      createdAt: now,
-      updatedAt: now,
-    });
+    await tx.execute(sql`
+      INSERT INTO "user" (id, name, email, email_verified, role, must_change_password, created_at, updated_at)
+      VALUES (${userId}, ${input.name}, ${email}, TRUE, ${input.role}, TRUE, ${now}, ${now})
+    `);
 
-    await tx.insert(account).values({
-      id: randomUUID(),
-      accountId: email,
-      providerId: "credential",
-      userId,
-      password: passwordHash,
-      createdAt: now,
-      updatedAt: now,
-    });
+    await tx.execute(sql`
+      INSERT INTO account (id, account_id, provider_id, user_id, password, created_at, updated_at)
+      VALUES (${randomUUID()}, ${email}, 'credential', ${userId}, ${passwordHash}, ${now}, ${now})
+    `);
   });
 
   const created = await getUserById(userId);
@@ -129,15 +118,13 @@ export async function deleteTeamUser(userId: string, actorUserId: string, ipAddr
   }
 
   return getDb().transaction(async (tx) => {
-    const users = await tx.select({
-      id: user.id,
-      email: user.email,
-      role: user.role,
-      disabledAt: user.disabledAt,
-    }).from(user)
-      .where(inArray(user.id, [userId, actorUserId]))
-      .orderBy(user.id)
-      .for("update");
+    const users = await tx.execute<{ id: string; email: string; role: string; disabledAt: string | null }>(sql`
+      SELECT id, email, role, disabled_at AS "disabledAt"
+      FROM "user"
+      WHERE id IN (${userId}, ${actorUserId})
+      ORDER BY id
+      FOR UPDATE
+    `);
 
     const actor = users.find((item) => item.id === actorUserId);
     if (actor?.role !== "superadmin" || actor.disabledAt) throw ApiError.forbidden();
@@ -145,43 +132,49 @@ export async function deleteTeamUser(userId: string, actorUserId: string, ipAddr
     const target = users.find((item) => item.id === userId);
     if (!target) throw ApiError.notFound("User not found");
 
-    const [ownedOrganization] = await tx.select({ id: organizations.id })
-      .from(organizations).where(eq(organizations.ownerUserId, userId)).limit(1);
+    const [ownedOrganization] = await tx.execute(sql`
+      SELECT id FROM organizations WHERE owner_user_id = ${userId} LIMIT 1
+    `);
     if (ownedOrganization) {
       throw ApiError.conflict("Transfer this user's organization ownership before deleting their account.");
     }
 
-    const adminMembership = and(eq(appMembers.userId, userId), eq(appMembers.appRole, "admin"));
-    await tx.select({ id: apps.id }).from(apps)
-      .innerJoin(appMembers, eq(appMembers.appId, apps.id))
-      .where(adminMembership).orderBy(apps.id).for("update", { of: apps });
+    await tx.execute(sql`
+      SELECT apps.id
+      FROM apps
+      JOIN app_members ON app_members.app_id = apps.id
+      WHERE app_members.user_id = ${userId} AND app_members.app_role = 'admin'
+      ORDER BY apps.id
+      FOR UPDATE OF apps
+    `);
 
-    const otherMember = alias(appMembers, "other_member");
-    const [soleAdminMembership] = await tx.select({ appId: appMembers.appId }).from(appMembers)
-      .where(and(adminMembership, notExists(
-        tx.select({ userId: otherMember.userId }).from(otherMember).where(and(
-          eq(otherMember.appId, appMembers.appId),
-          eq(otherMember.appRole, "admin"),
-          ne(otherMember.userId, userId),
-        )),
-      ))).limit(1);
+    const [soleAdminMembership] = await tx.execute(sql`
+      SELECT membership.app_id
+      FROM app_members AS membership
+      WHERE membership.user_id = ${userId} AND membership.app_role = 'admin'
+        AND NOT EXISTS (
+          SELECT 1 FROM app_members AS other_member
+          WHERE other_member.app_id = membership.app_id
+            AND other_member.app_role = 'admin'
+            AND other_member.user_id <> ${userId}
+        )
+      LIMIT 1
+    `);
     if (soleAdminMembership) {
       throw ApiError.conflict("Assign another app admin before deleting this account.");
     }
 
-    await tx.delete(verification).where(or(
-      and(like(verification.identifier, "reset-password:%"), eq(verification.value, userId)),
-      and(like(verification.identifier, "signup:%"), eq(verification.value, target.email)),
-    ));
-    await tx.delete(user).where(eq(user.id, userId));
+    await tx.execute(sql`
+      DELETE FROM verification
+      WHERE (identifier LIKE 'reset-password:%' AND value = ${userId})
+         OR (identifier LIKE 'signup:%' AND value = ${target.email})
+    `);
+    await tx.execute(sql`DELETE FROM "user" WHERE id = ${userId}`);
 
-    await tx.insert(auditLogs).values({
-      actorUserId,
-      action: "team.user_deleted",
-      entityType: "user",
-      entityId: userId,
-      ipAddress,
-    });
+    await tx.execute(sql`
+      INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, ip_address)
+      VALUES (${actorUserId}, 'team.user_deleted', 'user', ${userId}, ${ipAddress ?? null})
+    `);
 
     return { success: true as const };
   });
@@ -292,39 +285,34 @@ export async function updateTeamUserPassword(
   ipAddress?: string,
 ) {
   const passwordHash = await hashPassword(password);
-  const now = new Date();
+  const now = new Date().toISOString();
   const db = getDb();
 
   await db.transaction(async (tx) => {
-    const [target] = await tx
-      .update(user)
-      .set({ mustChangePassword: true, updatedAt: now })
-      .where(eq(user.id, userId))
-      .returning({ email: user.email });
+    const [target] = await tx.execute<{ email: string }>(sql`
+      UPDATE "user" SET must_change_password = TRUE, updated_at = ${now}
+      WHERE id = ${userId}
+      RETURNING email
+    `);
 
     if (!target) {
       throw ApiError.notFound("User not found");
     }
 
-    const credentials = await tx
-      .update(account)
-      .set({ password: passwordHash, updatedAt: now })
-      .where(and(eq(account.userId, userId), eq(account.providerId, "credential")))
-      .returning({ id: account.id });
+    const credentials = await tx.execute(sql`
+      UPDATE account SET password = ${passwordHash}, updated_at = ${now}
+      WHERE user_id = ${userId} AND provider_id = 'credential'
+      RETURNING id
+    `);
 
     if (credentials.length === 0) {
-      await tx.insert(account).values({
-        id: randomUUID(),
-        accountId: target.email,
-        providerId: "credential",
-        userId,
-        password: passwordHash,
-        createdAt: now,
-        updatedAt: now,
-      });
+      await tx.execute(sql`
+        INSERT INTO account (id, account_id, provider_id, user_id, password, created_at, updated_at)
+        VALUES (${randomUUID()}, ${target.email}, 'credential', ${userId}, ${passwordHash}, ${now}, ${now})
+      `);
     }
 
-    await tx.delete(session).where(eq(session.userId, userId));
+    await tx.execute(sql`DELETE FROM session WHERE user_id = ${userId}`);
   });
 
   await logAction({
@@ -338,7 +326,7 @@ export async function updateTeamUserPassword(
 
 async function revokeUserSessions(userId: string): Promise<number> {
   const db = getDb();
-  const rows = await db.delete(session).where(eq(session.userId, userId)).returning({ id: session.id });
+  const rows = await db.execute(sql`DELETE FROM session WHERE user_id = ${userId} RETURNING id`);
   return rows.length;
 }
 

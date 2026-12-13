@@ -25,11 +25,21 @@ An admin can create one organization and up to five apps under it. A superadmin 
 
 Removing VIP preserves existing organizations and apps. An admin at or above either standard limit cannot add another of that resource. Existing organizations start without an owner and existing app assignments and feedback permissions are preserved.
 
-## Organization admins
+## Organization team roles
 
-An owner or superadmin can add an existing active global admin by email from **Organizations → select the organization → Manage members**. Members can select that organization from the **Promotions** page and manage its promotions. Choose **New promotion** to create a draft, or open a promotion in the list to edit it. Edits to published promotions appear in the client catalog. Membership grants no app creation, app assignment, member management, or app feedback access. Joining another organization uses none of the member’s quota. Disabled accounts and accounts outside the global admin role cannot use delegated access.
+**Team** groups users by organization. Superadmins can see all groups and the accounts without an organization. Other signed-in users see the rosters of the organizations they own or actively belong to.
 
-The add-member forms suggest emails from shared apps and organizations after two characters. Superadmins can search all accounts. Suggestions use current memberships, and the email field also accepts addresses typed directly. Each form still checks eligibility before adding a member.
+| Organization role | Team access |
+|-------------------|-------------|
+| Owner or Admin | View the roster, email invitations, change membership roles, and suspend or restore members’ access |
+| Developer | View the roster and use existing permissions on assigned apps |
+| Viewer | View the roster |
+
+An organization suspension blocks roster access, delegated promotion access, and access to assigned apps in that organization. It does not sign the user out or suspend access elsewhere. Global account disable and permanent deletion remain superadmin actions. Superadmins can move a membership or assign an unassigned user from **Team**. Organization ownership and per-app assignments are tracked separately. A suspended membership with existing app assignments can be moved after those assignments are removed.
+
+Invitations expire after 24 hours and can be accepted once using the email that received the invitation. New users choose a password first. Existing users sign in with their account. The invitation grants the selected organization role and does not grant automatic access to apps.
+
+Active global admins with the organization Admin role can manage its promotions. The organization owner can also add existing global admins through **Organizations → Manage members**. Joining an organization does not use the member’s organization or app quota.
 
 ## Per-app roles
 

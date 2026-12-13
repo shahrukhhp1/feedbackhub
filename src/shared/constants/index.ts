@@ -1,6 +1,9 @@
 export const ROLES = ["superadmin", "admin", "viewer"] as const;
 export type Role = (typeof ROLES)[number];
 
+export const ORGANIZATION_MEMBER_ROLES = ["admin", "developer", "viewer"] as const;
+export type OrganizationMemberRole = (typeof ORGANIZATION_MEMBER_ROLES)[number];
+
 export const ADMIN_PASSWORD_MIN_LENGTH = 6;
 export const ADMIN_PASSWORD_MAX_LENGTH = 128;
 
