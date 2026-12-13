@@ -181,7 +181,8 @@ paths:
         is general or that app. The receiving app is excluded. For the same promoted app, a
         targeted card takes precedence. Within the same audience, a platform-specific card
         takes precedence over an All card.
-        Installations with no eligible cards, no organization, or no supported platform receive an empty list.
+        Installations with a missing or unsupported platform can receive only All cards.
+        Installations with no eligible cards or no organization receive an empty list.
         All GET responses include Cache-Control no-store.
       operationId: getPromotions
       security:

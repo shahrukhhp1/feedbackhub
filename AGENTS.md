@@ -14,6 +14,8 @@ Mobile and website clients call `/api/v1/*` only. **Never modify client API rout
 
 Protected paths and endpoints: `docs/CLIENT_APIS.md`. Cursor rule: `.cursor/rules/client-api-protected.mdc`.
 
+Use the [API Contract Guard skill](.agents/skills/api-contract-guard/SKILL.md) when implementing or reviewing changes that could affect deployed API clients.
+
 ## Protected tests
 
 Core flow integration tests in `tests/integration/core-flow.test.ts` are protected end-to-end coverage.

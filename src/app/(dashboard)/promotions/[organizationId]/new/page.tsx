@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { notFound, redirect } from "next/navigation";
@@ -23,9 +22,9 @@ export default async function NewPromotionPage({ params }: {
   return (
     <div className="space-y-6">
       <Button asChild variant="outline" size="icon">
-        <Link href={listPath} aria-label="Back to promotions">
+        <a href={listPath} aria-label="Back to promotions">
           <ArrowLeft aria-hidden />
-        </Link>
+        </a>
       </Button>
       <h1 className="text-2xl font-semibold">New promotion</h1>
       <PromotionForm organizationId={organization.id} apps={apps} />

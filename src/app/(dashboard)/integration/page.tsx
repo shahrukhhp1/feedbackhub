@@ -347,8 +347,8 @@ export default function IntegrationPage() {
         <p className="text-sm text-gray-600">
           The receiving app needs to belong to an organization with a published promotion
           that matches its audience and platform. An empty <code>items</code> array means
-          there are no eligible cards. If an existing installation has no supported platform,
-          re-register with the correct platform and replace the stored token.
+          there are no eligible cards. Installations with a missing or unsupported platform
+          can receive only cards published with the platform set to All.
         </p>
         <p className="text-sm text-gray-600">
           Display the name and any text or artwork provided. Open <code>storeUrl</code> when

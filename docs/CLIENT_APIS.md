@@ -18,6 +18,8 @@ These endpoints are used by **mobile apps** and **websites**. They are **not** u
 | `POST` | `/api/v1/conversations/[conversationId]/messages` | User message |
 | `POST` | `/api/v1/messages/acknowledge` | Acknowledge messages |
 
+For `GET /api/v1/promotions`, installations with a missing or unsupported platform can receive only promotions set to **All**. The same organization and audience rules apply.
+
 ## Source map
 
 | Area | Path |

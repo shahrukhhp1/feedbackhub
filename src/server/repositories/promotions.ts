@@ -155,7 +155,7 @@ export async function updatePromotionPublication(
   });
 }
 
-export async function listEligiblePromotions(receivingAppId: string, platform: PromotionPlatform) {
+export async function listEligiblePromotions(receivingAppId: string, platform: PromotionPlatform | "all") {
   const db = getDb();
   const receiver = alias(apps, "receiver");
   const destination = alias(apps, "destination");
@@ -178,7 +178,7 @@ export async function listEligiblePromotions(receivingAppId: string, platform: P
       eq(receiver.status, "active"),
       eq(destination.status, "active"),
       ne(destination.id, receiver.id),
-      inArray(promotions.platform, [platform, "all"]),
+      platform === "all" ? eq(promotions.platform, "all") : inArray(promotions.platform, [platform, "all"]),
       eq(promotions.isPublished, true),
       or(isNull(promotions.audienceAppId), eq(promotions.audienceAppId, receiver.id)),
     ))

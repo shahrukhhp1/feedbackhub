@@ -34,7 +34,8 @@ export default async function OrganizationPromotionsPage({ params }: {
           )}
           {apps.length > 0 && (
             <Button asChild>
-              <Link href={`/promotions/${organization.id}/new`}>New promotion</Link>
+              {/* Load the editor document so its image policy takes effect. */}
+              <a href={`/promotions/${organization.id}/new`}>New promotion</a>
             </Button>
           )}
         </div>
@@ -56,9 +57,9 @@ export default async function OrganizationPromotionsPage({ params }: {
             {items.map((item) => (
               <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
                 <div>
-                  <Link className="font-medium underline" href={`/promotions/${organization.id}/${item.id}`}>
+                  <a className="font-medium underline" href={`/promotions/${organization.id}/${item.id}`}>
                     {appNames.get(item.promotedAppId) ?? item.promotedAppId}
-                  </Link>
+                  </a>
                   <p className="text-gray-600">
                     {item.platform === "all" ? "All" : item.platform} · {item.audienceAppId === null
                       ? "All other apps"

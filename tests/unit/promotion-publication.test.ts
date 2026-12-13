@@ -87,6 +87,11 @@ describe("promotion publication", () => {
 });
 
 describe("client promotion catalog", () => {
+  const card = {
+    appId: "00000000-0000-4000-8000-000000000004", name: "Puzzle",
+    storeUrl: "https://publisher.example.com/puzzle", iconUrl: null, imageUrl: null, text: "Try Puzzle",
+  };
+
   function installation(platform: string | null, status = "active") {
     vi.mocked(getInstallationByTokenHash).mockResolvedValue({
       id: "installation", appId, platform,
@@ -98,10 +103,6 @@ describe("client promotion catalog", () => {
 
   it.each(["web", "ios", "android"])("uses the stored %s platform and the authenticated app", async (platform) => {
     installation(platform);
-    const card = {
-      appId: "00000000-0000-4000-8000-000000000004", name: "Puzzle",
-      storeUrl: "https://publisher.example.com/puzzle", iconUrl: null, imageUrl: null, text: "Try Puzzle",
-    };
     vi.mocked(listEligiblePromotions).mockResolvedValue([card]);
     const response = await catalog("installation-token");
     expect(response.status).toBe(200);
@@ -111,12 +112,23 @@ describe("client promotion catalog", () => {
     expect(response.headers.get("cache-control")).toBe("no-store");
   });
 
-  it.each([null, "other"])("returns an uncached empty catalog for stored platform %s", async (platform) => {
+  it.each([null, "other", "unknown"])("returns only All cards for stored platform %s", async (platform) => {
     installation(platform);
+    vi.mocked(listEligiblePromotions).mockResolvedValue([card]);
+    const response = await catalog("installation-token");
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ items: [card] });
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(listEligiblePromotions).toHaveBeenCalledWith(appId, "all");
+  });
+
+  it("returns an uncached empty catalog when no All cards are eligible", async () => {
+    installation(null);
+    vi.mocked(listEligiblePromotions).mockResolvedValue([]);
     const response = await catalog("installation-token");
     expect(await response.json()).toEqual({ items: [] });
     expect(response.headers.get("cache-control")).toBe("no-store");
-    expect(listEligiblePromotions).not.toHaveBeenCalled();
+    expect(listEligiblePromotions).toHaveBeenCalledWith(appId, "all");
   });
 
   it("returns uncached authentication and inactive-app errors", async () => {

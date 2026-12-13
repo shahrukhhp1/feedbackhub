@@ -15,8 +15,6 @@ vi.mock("@/server/env", () => ({
   getEnv: () => ({
     TRUST_PROXY: false,
     LOG_LEVEL: "fatal",
-    PROMOTION_ARTWORK_HOSTS: ["assets.example.com"],
-    PROMOTION_WEBSITE_HOSTS: ["publisher.example.com"],
   }),
 }));
 
@@ -67,21 +65,23 @@ describe("promotion draft creation", () => {
     expect(insertPromotionDraft).not.toHaveBeenCalled();
   });
 
-  it("rejects self-targeting, unapproved hosts and publishing via creation", async () => {
+  it("rejects self-targeting, non-HTTPS URLs and publishing via creation", async () => {
     expect((await create({ ...draft, audienceAppId: draft.promotedAppId })).status).toBe(400);
-    expect((await create({ ...draft, iconUrl: "https://other.example.com/icon.png" })).status).toBe(400);
-    expect((await create({ ...draft, platform: "web" })).status).toBe(400);
+    expect((await create({ ...draft, iconUrl: "http://other.example.com/icon.png" })).status).toBe(400);
+    expect((await create({ ...draft, storeUrl: "javascript:alert(1)" })).status).toBe(400);
     expect((await create({ ...draft, isPublished: true })).status).toBe(400);
     expect(insertPromotionDraft).not.toHaveBeenCalled();
   });
 
-  it("accepts a configured web destination and optional artwork", async () => {
-    expect((await create({
+  it("accepts a long HTTPS destination and optional artwork on a custom port", async () => {
+    const input = {
       ...draft,
       platform: "web",
-      storeUrl: "https://publisher.example.com/puzzle",
-      iconUrl: "https://assets.example.com/icon.png",
-    })).status).toBe(200);
+      storeUrl: `https://publisher.example.com/puzzle?campaign=${"a".repeat(2100)}`,
+      iconUrl: "https://assets.example.com:8443/icon.png",
+    };
+    expect((await create(input)).status).toBe(200);
+    expect(insertPromotionDraft).toHaveBeenCalledWith(organizationId, input, "operator");
   });
 
   it("returns unavailable organizations and duplicates without writing an audit entry", async () => {

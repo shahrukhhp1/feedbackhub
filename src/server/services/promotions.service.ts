@@ -93,6 +93,6 @@ export async function setPromotionPublication(
 
 export async function getPromotionCatalog(receivingAppId: string, installationPlatform: string | null) {
   const platform = promotionPlatformSchema.safeParse(installationPlatform);
-  const items = platform.success ? await listEligiblePromotions(receivingAppId, platform.data) : [];
+  const items = await listEligiblePromotions(receivingAppId, platform.success ? platform.data : "all");
   return { items };
 }

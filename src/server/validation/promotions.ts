@@ -18,12 +18,12 @@ export const promotionPublicationSchema = z.object({
 
 function parseHttpsUrl(value: string): URL | undefined {
   const url = URL.parse(value);
-  if (url?.protocol === "https:" && !url.username && !url.password && !url.port) {
+  if (url?.protocol === "https:" && !url.username && !url.password) {
     return url;
   }
 }
 
-export const promotionUrlSchema = z.string().trim().max(2048)
+export const promotionUrlSchema = z.string().trim()
   .refine((value) => parseHttpsUrl(value) !== undefined, "Use a valid HTTPS URL");
 
 export function promotionDetailsSchema() {

@@ -115,22 +115,21 @@ export function PromotionForm({ organizationId, apps, promotion }: {
           </div>
           <div className="space-y-2">
             <Label htmlFor="store-url">Store or website URL</Label>
-            <Input id="store-url" name="storeUrl" type="url" maxLength={2048}
+            <Input id="store-url" name="storeUrl" type="url"
               value={storeUrl} onChange={(event) => setStoreUrl(event.target.value)} aria-describedby="store-url-help" required />
             <p id="store-url-help" className="text-sm text-gray-600">
-              To distinguish traffic by source app, use a different campaign link for each source.
-              Add a <code>referrer</code> parameter to Google Play links for{" "}
-              <a href="https://developer.android.com/google/play/installreferrer" className="underline">Install Referrer</a>,
-              or paste a{" "}
+              Track each source app with a{" "}
+              <a href="https://developer.android.com/google/play/installreferrer" className="underline">Google Play referrer</a>
+              {" "}or an{" "}
               <a href="https://developer.apple.com/help/app-store-connect-analytics/acquisition/campaign-links" className="underline">
-                campaign link from App Store Connect
-              </a>{" "}for iOS.
+                App Store campaign link
+              </a>.
             </p>
           </div>
           <div className="space-y-2">
             <Label htmlFor="icon-url">Icon URL (optional)</Label>
             <Input
-              id="icon-url" name="iconUrl" type="url" maxLength={2048} value={iconUrl} onChange={(event) => setIconUrl(event.target.value)}
+              id="icon-url" name="iconUrl" type="url" value={iconUrl} onChange={(event) => setIconUrl(event.target.value)}
               placeholder="https://play-lh.googleusercontent.com/…"
               aria-describedby="icon-url-help"
             />
@@ -141,7 +140,7 @@ export function PromotionForm({ organizationId, apps, promotion }: {
           <div className="space-y-2">
             <Label htmlFor="image-url">Image URL (optional)</Label>
             <Input
-              id="image-url" name="imageUrl" type="url" maxLength={2048} value={imageUrl} onChange={(event) => setImageUrl(event.target.value)}
+              id="image-url" name="imageUrl" type="url" value={imageUrl} onChange={(event) => setImageUrl(event.target.value)}
               placeholder="https://play-lh.googleusercontent.com/…"
               aria-describedby="image-url-help"
             />
