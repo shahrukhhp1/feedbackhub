@@ -27,6 +27,7 @@ const statusVariant: Record<string, "default" | "warning" | "secondary" | "succe
 
 export default function QuestionsPage() {
   const [items, setItems] = useState<Question[]>([]);
+  const [editableAppIds, setEditableAppIds] = useState<string[]>([]);
   const [apps, setApps] = useState<App[]>([]);
   const [appId, setAppId] = useState("all");
   const [status, setStatus] = useState("all");
@@ -40,6 +41,21 @@ export default function QuestionsPage() {
   useEffect(() => {
     void load();
   }, [appId, status]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const appIds = [...new Set(items.map((item) => item.appId))];
+    void Promise.all(
+      appIds.map((id) => adminApi.getApp(id).catch(() => null)),
+    ).then((results) => {
+      if (!cancelled) {
+        setEditableAppIds(results.flatMap((app) => app?.access?.canManageApp ? [app.id] : []));
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [items]);
 
   async function load() {
     setLoading(true);
@@ -118,6 +134,7 @@ export default function QuestionsPage() {
                 <TableHead>Type</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Updated</TableHead>
+                <TableHead>Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -136,6 +153,15 @@ export default function QuestionsPage() {
                     <Badge variant={statusVariant[item.status] ?? "secondary"}>{item.status}</Badge>
                   </TableCell>
                   <TableCell className="text-gray-500">{formatDate(item.updatedAt)}</TableCell>
+                  <TableCell>
+                    {editableAppIds.includes(item.appId) ? (
+                      <Button variant="outline" size="sm" asChild>
+                        <Link href={`/questions/${item.id}`} aria-label={`Edit ${item.title}`}>
+                          Edit
+                        </Link>
+                      </Button>
+                    ) : null}
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>

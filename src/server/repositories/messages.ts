@@ -85,7 +85,7 @@ export async function getMessagesAfterSequence(
       and(
         eq(conversations.installationId, installationId),
         gt(messages.sequence, afterSequence),
-        inArray(messages.senderType, ["admin", "system"]),
+        eq(messages.senderType, "admin"),
       ),
     )
     .orderBy(asc(messages.sequence))

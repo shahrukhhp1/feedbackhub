@@ -113,7 +113,7 @@ Poll sync periodically (e.g. on app foreground, after network reconnect, or on a
 ### Sync rules
 
 - **Questions** — active, in schedule window, not answered (unless `allowMultipleAnswers`)
-- **Replies** — admin and system messages with `sequence > after`, up to 100 per request
+- **Replies** — up to 100 admin messages with `sequence > after` from general feedback and questionnaire conversations. Each reply keeps its original `conversationId`. Sync excludes system messages such as questionnaire submission receipts, as well as messages sent by the installation.
 - When `hasMore` is `true`, call sync again with `after=nextCursor` until all replies are fetched
 - Persist `nextCursor` locally; on next sync, start from the saved cursor
 - Sync updates `lastSeenAt` on the server (failures in metadata update do not fail sync)

@@ -113,9 +113,10 @@ paths:
       tags: [Sync]
       summary: Synchronize questions and admin replies
       description: |
-        Returns active questions for the app and admin/system messages with sequence greater
-        than `after`. Updates installation last-seen metadata. Reply batch size is 100;
-        check `hasMore` and call again with updated cursor.
+        Returns eligible active questions and admin replies from general feedback and
+        questionnaire conversations with sequence greater than `after`. System messages
+        and messages sent by the installation are excluded from replies. Updates installation
+        last-seen metadata. Reply batch size is 100; check `hasMore` and call again with updated cursor.
       operationId: sync
       security:
         - bearerAuth: []
@@ -681,7 +682,7 @@ components:
           format: uuid
         senderType:
           type: string
-          enum: [mobile_user, admin, system]
+          enum: [admin]
         body:
           type: string
         createdAt:

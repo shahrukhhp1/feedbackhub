@@ -38,7 +38,8 @@ Routes parse and validate requests and delegate business logic to services. Serv
 - Answers can reference a remote question or an app-defined external key, and create a linked conversation.
 - On the Answers page, clicking a cell filters by its value across all accessible answers. Filters from different columns combine, and submitted times match the displayed minute. Use **View details** to inspect a row. CSV export uses the selected app and date range.
 - The app’s Installations table shows when each installation was last seen and its age in elapsed days since it first registered. Re-registration keeps the original age.
-- Sync uses message sequence cursors and batches of up to 100 replies. Questions are filtered by eligibility, schedule, and previous answers.
+- Sync uses message sequence cursors and batches of up to 100 admin replies. Questions are filtered by eligibility, schedule, and previous answers.
+- App managers can edit published questions from the Questions list. Once a question has answers, managers can correct its title, description, or schedule and can duplicate it to change choices or answer requirements. Edits preserve the question ID, publication status, and existing answer snapshots.
 - Rate limits are process-local fixed windows, keyed by endpoint and IP or installation; they reset on process restart and are not shared across replicas.
 - Operational logging uses a custom JSON logger; business/security actions go to `audit_logs`.
 - The Team page uses organization memberships for scoped roster access, invitations, role changes, and suspensions. App management uses organization Admin and Developer access and per-app memberships. Developer access excludes changes to app membership. Organization suspension blocks access to affected apps.
