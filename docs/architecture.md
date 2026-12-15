@@ -38,7 +38,10 @@ Routes parse and validate requests and delegate business logic to services. Serv
 - Answers can reference a remote question or an app-defined external key, and create a linked conversation.
 - On the Answers page, clicking a cell filters by its value across all accessible answers. Filters from different columns combine, and submitted times match the displayed minute. Use **View details** to inspect a row. CSV export uses the selected app and date range.
 - The app’s Installations table shows when each installation was last seen and its age in elapsed days since it first registered. Re-registration keeps the original age.
-- Sync uses message sequence cursors and batches of up to 100 admin replies. Questions are filtered by eligibility, schedule, and previous answers.
+- Sync uses message sequence cursors and batches of up to 100 admin replies from general feedback conversations. Questions are filtered by eligibility, schedule, and previous answers.
+- Inbox and the client conversation list show general feedback. Questionnaire conversations and system receipts stay in storage for historical access, and the admin reply endpoint rejects questionnaire conversations.
+- Inbox shows the app name and User GUID. **Send message** matches a GUID to active installations in apps the operator can manage. After app selection when needed, it opens the most recent non-closed feedback conversation or creates an empty one. The existing reply action sends the first message.
+- The Inbox badge counts accessible, non-closed feedback conversations whose latest message by sequence is from the mobile user. Matching rows show a red indicator. Opening a conversation leaves the count alone. The dashboard loads the count on refresh and updates it after a reply, close, or reopen.
 - App managers can edit published questions from the Questions list. Once a question has answers, managers can correct its title, description, or schedule and can duplicate it to change choices or answer requirements. Edits preserve the question ID, publication status, and existing answer snapshots.
 - Rate limits are process-local fixed windows, keyed by endpoint and IP or installation; they reset on process restart and are not shared across replicas.
 - Operational logging uses a custom JSON logger; business/security actions go to `audit_logs`.

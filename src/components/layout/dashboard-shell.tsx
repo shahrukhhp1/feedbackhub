@@ -10,9 +10,11 @@ import type { Role } from "@/shared/constants";
 export function DashboardShell({
   user,
   children,
+  inboxCount,
 }: {
   user: User;
   children: React.ReactNode;
+  inboxCount: number;
 }) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -21,6 +23,7 @@ export function DashboardShell({
     <div className="flex min-h-screen bg-white">
       <Sidebar
         role={user.role as Role}
+        inboxCount={inboxCount}
         mobileOpen={mobileOpen}
         onMobileClose={() => setMobileOpen(false)}
       />

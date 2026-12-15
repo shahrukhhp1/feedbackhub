@@ -45,9 +45,11 @@ const navItems: NavItem[] = [
 
 function NavLinks({
   role,
+  inboxCount,
   onNavigate,
 }: {
   role: Role;
+  inboxCount: number;
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
@@ -77,6 +79,12 @@ function NavLinks({
           >
             <Icon className="h-4 w-4 shrink-0" />
             {item.label}
+            {item.href === "/inbox" && inboxCount > 0 ? (
+              <span className="ml-auto rounded-full bg-red-600 px-2 text-xs leading-5 text-white">
+                <span className="sr-only">Conversations awaiting a reply </span>
+                {inboxCount}
+              </span>
+            ) : null}
           </Link>
         );
       })}
@@ -86,10 +94,12 @@ function NavLinks({
 
 export function Sidebar({
   role,
+  inboxCount,
   mobileOpen,
   onMobileClose,
 }: {
   role: Role;
+  inboxCount: number;
   mobileOpen: boolean;
   onMobileClose: () => void;
 }) {
@@ -123,7 +133,7 @@ export function Sidebar({
             <X className="h-4 w-4" />
           </button>
         </div>
-        <NavLinks role={role} onNavigate={onMobileClose} />
+        <NavLinks role={role} inboxCount={inboxCount} onNavigate={onMobileClose} />
       </aside>
     </>
   );

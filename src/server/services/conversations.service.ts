@@ -118,6 +118,9 @@ export async function adminReply(
     throw ApiError.notFound("Conversation not found");
   }
 
+  if (conversation.sourceType !== "general_feedback") {
+    throw ApiError.conflict("Replies are only available for general feedback conversations");
+  }
   if (conversation.status === "closed") {
     throw ApiError.conflict("Conversation is closed");
   }

@@ -7,10 +7,10 @@ import type {
   AppMember,
   AppMembersResponse,
   AuditLogEntry,
-  Conversation,
   ConversationDetailResponse,
   DashboardOverview,
   HealthStatus,
+  InboxConversation,
   Installation,
   Message,
   Organization,
@@ -207,7 +207,13 @@ export const adminApi = {
     search?: string;
     cursor?: string;
     limit?: number;
-  }) => adminFetch<PaginatedResult<Conversation>>(`/api/admin/inbox${qs(params ?? {})}`),
+  }) => adminFetch<PaginatedResult<InboxConversation>>(`/api/admin/inbox${qs(params ?? {})}`),
+
+  startInboxConversation: (userGuid: string, appId?: string) =>
+    adminFetch<{ conversationId: string } | { apps: Pick<App, "id" | "name">[] }>("/api/admin/inbox", {
+      method: "POST",
+      body: JSON.stringify({ userGuid, appId }),
+    }),
 
   getConversation: (id: string) =>
     adminFetch<ConversationDetailResponse>(`/api/admin/inbox/${id}`),

@@ -9,10 +9,10 @@ These endpoints are used by **mobile apps** and **websites**. They are **not** u
 | Method | Path | Purpose |
 |--------|------|---------|
 | `POST` | `/api/v1/installations/register` | Register installation (public; client key) |
-| `GET` | `/api/v1/sync` | Questions + admin replies (installation token) |
+| `GET` | `/api/v1/sync` | Questions + general feedback admin replies (installation token) |
 | `GET` | `/api/v1/promotions` | Published promotion cards for the installation’s app and platform |
 | `POST` | `/api/v1/answers` | Submit answer (installation token) |
-| `GET` | `/api/v1/conversations` | List conversations |
+| `GET` | `/api/v1/conversations` | List general feedback conversations |
 | `POST` | `/api/v1/conversations` | Create conversation |
 | `GET` | `/api/v1/conversations/[conversationId]/messages` | List messages |
 | `POST` | `/api/v1/conversations/[conversationId]/messages` | User message |

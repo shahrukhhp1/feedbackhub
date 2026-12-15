@@ -1,6 +1,7 @@
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import { getDb } from "@/server/db";
-import { installations } from "@/server/db/schema";
+import { apps, installations } from "@/server/db/schema";
+import type { DbTransaction } from "./types";
 
 export type Installation = typeof installations.$inferSelect;
 export type NewInstallation = typeof installations.$inferInsert;
@@ -78,6 +79,29 @@ export async function getInstallationById(id: string): Promise<Installation | un
     .from(installations)
     .where(eq(installations.id, id))
     .limit(1);
+  return installation;
+}
+
+export async function findActiveInstallationsByGuid(userGuid: string, appIds: string[] | null) {
+  if (appIds?.length === 0) return [];
+  return getDb()
+    .select({ id: installations.id, appId: apps.id, appName: apps.name })
+    .from(installations)
+    .innerJoin(apps, eq(apps.id, installations.appId))
+    .where(and(
+      eq(installations.userGuid, userGuid),
+      isNull(installations.revokedAt),
+      appIds ? inArray(installations.appId, appIds) : undefined,
+    ))
+    .orderBy(asc(apps.name), asc(apps.id));
+}
+
+export async function lockActiveInstallation(id: string, tx: DbTransaction) {
+  const [installation] = await tx
+    .select({ id: installations.id })
+    .from(installations)
+    .where(and(eq(installations.id, id), isNull(installations.revokedAt)))
+    .for("update");
   return installation;
 }
 

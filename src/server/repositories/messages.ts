@@ -84,6 +84,7 @@ export async function getMessagesAfterSequence(
     .where(
       and(
         eq(conversations.installationId, installationId),
+        eq(conversations.sourceType, "general_feedback"),
         gt(messages.sequence, afterSequence),
         eq(messages.senderType, "admin"),
       ),

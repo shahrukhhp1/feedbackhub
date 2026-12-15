@@ -107,6 +107,12 @@ export interface Conversation {
   updatedAt: string;
 }
 
+export interface InboxConversation extends Conversation {
+  appName: string;
+  userGuid: string;
+  awaitingReply: boolean;
+}
+
 export interface Message {
   id: string;
   conversationId: string;

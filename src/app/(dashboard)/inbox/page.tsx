@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { adminApi } from "@/lib/admin-api";
-import type { App, Conversation } from "@/lib/admin-types";
+import type { App, InboxConversation } from "@/lib/admin-types";
 import { formatRelativeDate } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { StartConversationDialog } from "./start-conversation-dialog";
 import {
   Select,
   SelectContent,
@@ -29,7 +30,7 @@ const statusVariant: Record<string, "default" | "warning" | "secondary"> = {
 };
 
 export default function InboxPage() {
-  const [items, setItems] = useState<Conversation[]>([]);
+  const [items, setItems] = useState<InboxConversation[]>([]);
   const [apps, setApps] = useState<App[]>([]);
   const [status, setStatus] = useState<string>("all");
   const [appId, setAppId] = useState<string>("all");
@@ -38,11 +39,6 @@ export default function InboxPage() {
   const [error, setError] = useState<string | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(false);
-
-  const appNames = useMemo(
-    () => Object.fromEntries(apps.map((app) => [app.id, app.name])),
-    [apps],
-  );
 
   useEffect(() => {
     void adminApi.listApps().then((res) => setApps(res.items)).catch(() => {});
@@ -113,6 +109,7 @@ export default function InboxPage() {
             ))}
           </SelectContent>
         </Select>
+        <StartConversationDialog />
       </div>
 
       {loading && items.length === 0 ? (
@@ -129,6 +126,7 @@ export default function InboxPage() {
                 <TableRow>
                   <TableHead>Subject</TableHead>
                   <TableHead>App</TableHead>
+                  <TableHead>User GUID</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Updated</TableHead>
                 </TableRow>
@@ -137,11 +135,18 @@ export default function InboxPage() {
                 {items.map((item) => (
                   <TableRow key={item.id}>
                     <TableCell>
-                      <Link href={`/inbox/${item.id}`} className="font-medium text-blue-600 hover:text-blue-700">
+                      <Link href={`/inbox/${item.id}`} className="inline-flex items-center gap-2 font-medium text-blue-600 hover:text-blue-700">
+                        {item.awaitingReply ? (
+                          <>
+                            <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-red-600" />
+                            <span className="sr-only">Awaiting admin response</span>
+                          </>
+                        ) : null}
                         {item.subject}
                       </Link>
                     </TableCell>
-                    <TableCell>{appNames[item.appId] ?? item.appId.slice(0, 8)}</TableCell>
+                    <TableCell>{item.appName}</TableCell>
+                    <TableCell className="break-all font-mono text-xs">{item.userGuid}</TableCell>
                     <TableCell>
                       <Badge variant={statusVariant[item.status] ?? "secondary"}>
                         {item.status.replace(/_/g, " ")}

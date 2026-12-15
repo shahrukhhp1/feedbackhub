@@ -2,20 +2,23 @@ import "server-only";
 
 import { eq } from "drizzle-orm";
 import { ApiError } from "@/server/api/errors";
-import { assertCanManageApp, assertCanViewApp } from "@/server/auth/app-access";
+import { assertCanManageApp, assertCanViewApp, getAccessibleAppIds, getUserAppRole } from "@/server/auth/app-access";
 import { getDb } from "@/server/db";
 import { conversations, messages } from "@/server/db/schema";
 import { getAnswerById } from "@/server/repositories/answers";
 import {
+  countAwaitingReplies,
+  createConversation,
+  findOpenFeedbackConversation,
   getConversation,
   listConversations,
   updateConversationStatus,
 } from "@/server/repositories/conversations";
-import { getInstallationById } from "@/server/repositories/installations";
+import { findActiveInstallationsByGuid, getInstallationById, lockActiveInstallation } from "@/server/repositories/installations";
 import { getMessagesForConversation } from "@/server/repositories/messages";
 import { transitionConversationStatus } from "@/server/services/conversations/status";
 import type { ConversationStatus, Role } from "@/shared/constants";
-import type { InboxListQuery, AdminReplyInput } from "@/server/validation/admin";
+import type { InboxListQuery, AdminReplyInput, StartInboxConversationInput } from "@/server/validation/admin";
 import { resolveAccessibleAppIdsForActor } from "./apps.service";
 import { logAction } from "./audit.service";
 
@@ -38,6 +41,48 @@ export async function listInboxConversations(
     nextCursor: page.nextCursor,
     hasMore: page.nextCursor !== null,
   };
+}
+
+export async function getInboxUnansweredCount(actorUserId: string, actorRole: Role | string) {
+  return countAwaitingReplies(await getAccessibleAppIds(actorUserId, actorRole));
+}
+
+export async function startInboxConversation(
+  input: StartInboxConversationInput,
+  actorUserId: string,
+  actorRole: Role | string,
+) {
+  const appIds = input.appId
+    ? await resolveAccessibleAppIdsForActor(actorUserId, actorRole, input.appId) ?? null
+    : await getAccessibleAppIds(actorUserId, actorRole);
+  const candidates = await findActiveInstallationsByGuid(input.userGuid, appIds);
+  const roles = await Promise.all(
+    candidates.map(({ appId }) => getUserAppRole(actorUserId, actorRole, appId)),
+  );
+  const matches = candidates.filter((_, index) => roles[index] === "admin" || roles[index] === "developer");
+  if (matches.length === 0) {
+    throw ApiError.notFound("No active installation found for that User GUID in apps you can manage");
+  }
+  if (matches.length > 1) {
+    return { apps: matches.map(({ appId, appName }) => ({ id: appId, name: appName })) };
+  }
+
+  const [target] = matches;
+  return getDb().transaction(async (tx) => {
+    // Serialize starts for this installation so concurrent admins reuse the same conversation.
+    if (!(await lockActiveInstallation(target.id, tx))) {
+      throw ApiError.notFound("Installation is no longer active");
+    }
+    const existing = await findOpenFeedbackConversation(target.id, tx);
+    const conversation = existing ?? await createConversation({
+      appId: target.appId,
+      installationId: target.id,
+      sourceType: "general_feedback",
+      subject: "Message from support",
+      status: "open",
+    }, tx);
+    return { conversationId: conversation.id };
+  });
 }
 
 export async function getInboxConversationDetail(
@@ -79,6 +124,9 @@ export async function replyToConversation(
   }
   await assertCanManageApp(actorUserId, actorRole, conversation.appId);
 
+  if (conversation.sourceType !== "general_feedback") {
+    throw ApiError.conflict("Replies are only available for general feedback conversations");
+  }
   if (conversation.status === "closed") {
     throw ApiError.conflict("Cannot reply to a closed conversation");
   }

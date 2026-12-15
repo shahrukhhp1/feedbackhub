@@ -107,6 +107,13 @@ export const inboxListQuerySchema = paginationQuerySchema.extend({
   search: z.string().trim().max(200).optional(),
 });
 
+export const startInboxConversationSchema = z.object({
+  userGuid: nonEmptyString.max(128),
+  appId: uuidSchema.optional(),
+});
+
+export type StartInboxConversationInput = z.infer<typeof startInboxConversationSchema>;
+
 export const adminReplySchema = z.object({
   body: nonEmptyString.max(MAX_MESSAGE_BODY_LENGTH),
 });

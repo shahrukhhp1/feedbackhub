@@ -113,9 +113,8 @@ paths:
       tags: [Sync]
       summary: Synchronize questions and admin replies
       description: |
-        Returns eligible active questions and admin replies from general feedback and
-        questionnaire conversations with sequence greater than `after`. System messages
-        and messages sent by the installation are excluded from replies. Updates installation
+        Returns eligible active questions and admin replies from general feedback conversations
+        with sequence greater than `after`. Updates installation
         last-seen metadata. Reply batch size is 100; check `hasMore` and call again with updated cursor.
       operationId: sync
       security:
@@ -304,6 +303,7 @@ paths:
     get:
       tags: [Conversations]
       summary: List conversations for this installation
+      description: Lists general feedback conversations, including conversations started by support.
       operationId: listConversations
       security:
         - bearerAuth: []
@@ -819,7 +819,7 @@ components:
           enum: [open, waiting_for_user, closed]
         sourceType:
           type: string
-          enum: [general_feedback, question_answer]
+          enum: [general_feedback]
         lastMessageAt:
           type: string
           format: date-time

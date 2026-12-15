@@ -49,6 +49,7 @@ export default function ConversationDetailPage() {
       const message = await adminApi.replyToConversation(params.id, reply.trim());
       setMessages((prev) => [...prev, message]);
       setReply("");
+      router.refresh();
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to send reply");
@@ -62,6 +63,7 @@ export default function ConversationDetailPage() {
     try {
       await adminApi.closeConversation(params.id);
       setConfirmClose(false);
+      router.refresh();
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to close conversation");
@@ -74,6 +76,7 @@ export default function ConversationDetailPage() {
     setActionLoading(true);
     try {
       await adminApi.reopenConversation(params.id);
+      router.refresh();
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to reopen conversation");
@@ -138,18 +141,18 @@ export default function ConversationDetailPage() {
                 ))
               )}
             </div>
-            {conversation.status !== "closed" ? (
+            {conversation.sourceType === "general_feedback" && conversation.status !== "closed" ? (
               <>
                 <Separator />
                 <div className="space-y-3 p-4">
                   <Textarea
                     value={reply}
                     onChange={(e) => setReply(e.target.value)}
-                    placeholder="Write a reply…"
+                    placeholder={messages.length === 0 ? "Write a message…" : "Write a reply…"}
                     rows={3}
                   />
                   <Button onClick={() => void handleReply()} disabled={sending || !reply.trim()}>
-                    {sending ? "Sending…" : "Send reply"}
+                    {sending ? "Sending…" : messages.length === 0 ? "Send message" : "Send reply"}
                   </Button>
                 </div>
               </>

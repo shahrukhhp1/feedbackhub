@@ -113,7 +113,7 @@ Poll sync periodically (e.g. on app foreground, after network reconnect, or on a
 ### Sync rules
 
 - **Questions** — active, in schedule window, not answered (unless `allowMultipleAnswers`)
-- **Replies** — up to 100 admin messages with `sequence > after` from general feedback and questionnaire conversations. Each reply keeps its original `conversationId`. Sync excludes system messages such as questionnaire submission receipts, as well as messages sent by the installation.
+- **Replies** — up to 100 admin messages with `sequence > after` from general feedback conversations. Each reply keeps its original `conversationId`.
 - When `hasMore` is `true`, call sync again with `after=nextCursor` until all replies are fetched
 - Persist `nextCursor` locally; on next sync, start from the saved cursor
 - Sync updates `lastSeenAt` on the server (failures in metadata update do not fail sync)
@@ -200,7 +200,7 @@ When the question is defined in the app, not on the server:
 }
 ```
 
-An answer creates a linked conversation so admins can reply.
+An answer creates a linked internal conversation and a system receipt. The answer response still includes the linked `conversationId`. Questionnaire conversations are excluded from the chat list and sync replies.
 
 ## 5. Submit general feedback
 
@@ -226,6 +226,8 @@ An answer creates a linked conversation so admins can reply.
 ## 6. Continue a conversation
 
 **List conversations:** `GET /api/v1/conversations?cursor=&limit=20`
+
+The list contains general feedback conversations, including those started by support. A support conversation may be empty until the admin sends the first message, which arrives through sync like any other admin reply.
 
 **List messages:** `GET /api/v1/conversations/{conversationId}/messages?before=&limit=50`
 
