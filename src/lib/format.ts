@@ -1,4 +1,7 @@
-export function formatDate(value: string | Date | null | undefined): string {
+export function formatDate(
+  value: string | Date | null | undefined,
+  showTimeZone = false,
+): string {
   if (!value) return "—";
   const date = typeof value === "string" ? new Date(value) : value;
   return new Intl.DateTimeFormat("en-US", {
@@ -7,6 +10,7 @@ export function formatDate(value: string | Date | null | undefined): string {
     year: "numeric",
     hour: "numeric",
     minute: "2-digit",
+    timeZoneName: showTimeZone ? "short" : undefined,
   }).format(date);
 }
 

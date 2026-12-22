@@ -1,0 +1,1 @@
+ALTER TABLE "messages" ADD COLUMN "app_version" varchar(40);

@@ -311,6 +311,7 @@ export const messages = pgTable(
     adminUserId: text("admin_user_id").references(() => user.id, { onDelete: "set null" }),
     body: text("body").notNull(),
     clientRequestId: uuid("client_request_id"),
+    appVersion: varchar("app_version", { length: 40 }),
     deliveredAt: timestamp("delivered_at", { withTimezone: true }),
     readAt: timestamp("read_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

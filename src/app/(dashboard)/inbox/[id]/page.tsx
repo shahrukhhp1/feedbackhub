@@ -133,8 +133,9 @@ export default function ConversationDetailPage() {
                           : message.senderType === "system"
                             ? "System"
                             : "User"}
+                        {message.appVersion && ` · App ${message.appVersion}`}
                       </span>
-                      <span>{formatDate(message.createdAt)}</span>
+                      <time dateTime={message.createdAt}>{formatDate(message.createdAt, true)}</time>
                     </div>
                     <p className="whitespace-pre-wrap text-sm text-gray-900">{message.body}</p>
                   </div>

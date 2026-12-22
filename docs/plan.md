@@ -1,5 +1,20 @@
 # FeedbackHub implementation handoff — organizations and cross-promotions
 
+## Planned follow-up for client error reporting and game scoring
+
+- **App and website error reporting.** Add a client submission endpoint under `/api/v1` and durable storage for reports scoped to the reporting app. Define the accepted diagnostics, sensitive-data redaction, payload limits, and retention before implementation.
+- **Game scoring.** Add a client score submission endpoint under `/api/v1` and durable storage for scores scoped to the game. Confirm player identity, score validation, duplicate submission handling, and any score retrieval or leaderboard requirements before defining the contract.
+
+Evaluate reusing `handleMobileRoute` for installation authentication, app scoping, rate limits, and CORS. Both features require database changes and new endpoints. Preserve existing client API contracts and obtain explicit approval before writing database code or migrations. Database access requires separate approval for the specific target and operation.
+
+## Planned follow-up for API request analytics
+
+- Add an `installation_api_requests` table with one row per authenticated API request. Store only a generated ID, the installation ID, the stable endpoint name supplied to `handleMobileRoute`, and the server-recorded time as `timestamptz`. Return timestamps in UTC. Exclude request bodies, headers, tokens, IP addresses, and raw URLs.
+- Chart request counts by hour or day in the selected time zone. Support an optional endpoint filter and a view for either one user or all users within the viewer’s authorized app or organization. For an individual user, resolve the installation using the app ID and user GUID.
+- Start with indexes on the timestamp, installation ID plus timestamp, and endpoint plus timestamp. Decide retention and whether authenticated requests rejected by rate limits count before implementation. Consider hourly summaries if query volume warrants them.
+
+Reuse `handleMobileRoute` for collection and preserve existing client response contracts. Obtain explicit approval before writing database code or generating a migration. Migration application is a separate operator action.
+
 ## Outcome and scope
 
 An operator groups apps under an organization in the dashboard and publishes a promotion either to every eligible sibling or to one specific receiving app. A client opens More Apps & Games, sends its existing installation token, and receives ready-to-render cards. Operators can change membership, artwork and offers without a deployment. Deliver the backend, dashboard, tests and client integration documentation in FeedbackHub. Integrate a mobile client as a separate pilot.

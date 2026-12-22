@@ -65,7 +65,7 @@ export async function getMessagesAfterSequence(
   installationId: string,
   afterSequence: number,
   limit: number = SYNC_REPLY_LIMIT,
-): Promise<Message[]> {
+) {
   return getDb()
     .select({
       id: messages.id,

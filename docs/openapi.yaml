@@ -790,6 +790,11 @@ components:
         message:
           type: string
           maxLength: 10000
+        appVersion:
+          type: string
+          minLength: 1
+          maxLength: 40
+          description: Current app version when the message was sent.
         clientRequestId:
           type: string
           format: uuid
@@ -881,6 +886,11 @@ components:
         body:
           type: string
           maxLength: 10000
+        appVersion:
+          type: string
+          minLength: 1
+          maxLength: 40
+          description: Current app version when the message was sent.
         clientRequestId:
           type: string
           format: uuid

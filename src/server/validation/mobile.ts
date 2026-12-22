@@ -10,13 +10,15 @@ import {
 const clientRequestIdSchema = z.uuid();
 const uuidSchema = z.uuid();
 
+const appVersionSchema = z.string().trim().min(1).max(40).optional();
+
 export const registerInstallationSchema = z.object({
   appId: uuidSchema,
   clientKey: z.string().trim().min(1).max(200),
   userGuid: z.string().trim().min(1).max(128),
   contactEmail: z.string().trim().email().max(255).optional(),
   platform: z.enum(PLATFORMS).optional(),
-  appVersion: z.string().trim().min(1).max(40).optional(),
+  appVersion: appVersionSchema,
   locale: z.string().trim().min(1).max(20).optional(),
   timezone: z.string().trim().min(1).max(80).optional(),
 });
@@ -60,11 +62,13 @@ export const submitAnswerSchema = z.preprocess((input) => {
 export const createConversationSchema = z.object({
   subject: z.string().trim().min(1).max(MAX_SUBJECT_LENGTH),
   message: z.string().trim().min(1).max(MAX_MESSAGE_BODY_LENGTH),
+  appVersion: appVersionSchema,
   clientRequestId: clientRequestIdSchema,
 });
 
 export const addMessageSchema = z.object({
   body: z.string().trim().min(1).max(MAX_MESSAGE_BODY_LENGTH),
+  appVersion: appVersionSchema,
   clientRequestId: clientRequestIdSchema,
 });
 

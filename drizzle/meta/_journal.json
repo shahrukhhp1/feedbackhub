@@ -92,6 +92,13 @@
       "when": 1797142118341,
       "tag": "0012_remove_promotion_platform_check",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797929203790,
+      "tag": "0013_message_app_version",
+      "breakpoints": true
     }
   ]
 }

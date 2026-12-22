@@ -154,6 +154,7 @@ erDiagram
         text admin_user_id FK
         text body
         uuid client_request_id
+        varchar app_version
         timestamptz delivered_at
         timestamptz read_at
         timestamptz created_at
@@ -325,6 +326,7 @@ Messages within a conversation. Admin replies sync to mobile via `sequence`.
 | `admin_user_id` | text | FK → `user.id` when sender is admin |
 | `body` | text | Message content (max 10,000 chars) |
 | `client_request_id` | uuid | Idempotency key (mobile user messages) |
+| `app_version` | varchar(40) | Optional app version supplied when sending a user message |
 | `delivered_at` | timestamptz | Mobile delivery acknowledgment |
 | `read_at` | timestamptz | Mobile read acknowledgment |
 | `created_at` | timestamptz | Creation time |

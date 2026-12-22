@@ -60,6 +60,7 @@ export async function createFeedback(
         senderType: "mobile_user",
         body: input.message,
         clientRequestId: input.clientRequestId,
+        appVersion: input.appVersion,
       },
       tx,
     );
@@ -95,6 +96,7 @@ export async function addMobileMessage(
         senderType: "mobile_user",
         body: input.body,
         clientRequestId: input.clientRequestId,
+        appVersion: input.appVersion,
       },
       tx,
     );

@@ -210,6 +210,7 @@ An answer creates a linked internal conversation and a system receipt. The answe
 {
   "subject": "Bug report",
   "message": "The checkout button does not respond on iOS 18.",
+  "appVersion": "1.2.0",
   "clientRequestId": "770e8400-e29b-41d4-a716-446655440006"
 }
 ```
@@ -236,9 +237,14 @@ The list contains general feedback conversations, including those started by sup
 ```json
 {
   "body": "Here are more details about the issue.",
+  "appVersion": "1.2.0",
   "clientRequestId": "770e8400-e29b-41d4-a716-446655440007"
 }
 ```
+
+Send the current `appVersion` on conversation creation and on each reply to record it with that message in the admin inbox. The field is optional and accepts 1–40 characters after trimming. The installation keeps the version supplied during registration.
+
+Message lists and sync replies return `createdAt` as an ISO 8601 UTC timestamp. Format it in the viewer’s device time zone when displaying it. The admin inbox uses the browser’s time zone and shows it beside the time.
 
 Closed conversations can be reopened by posting a new mobile message.
 

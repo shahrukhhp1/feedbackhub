@@ -119,6 +119,7 @@ export interface Message {
   senderType: "mobile_user" | "admin" | "system";
   adminUserId: string | null;
   body: string;
+  appVersion: string | null;
   createdAt: string;
 }
 
