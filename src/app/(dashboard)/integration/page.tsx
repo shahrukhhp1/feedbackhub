@@ -118,6 +118,7 @@ export default function IntegrationPage() {
   const feedbackBody = {
     subject: "Need help",
     message: "I cannot complete checkout on iOS.",
+    appVersion: "1.0.0",
     clientRequestId: EXAMPLE_REQUEST_ID,
   };
 
@@ -313,6 +314,12 @@ export default function IntegrationPage() {
         <h2 className="text-base font-semibold text-gray-900">4. Submit general feedback</h2>
         <p className="text-sm text-gray-600">
           Optional — opens a conversation admins can reply to in the Inbox.
+        </p>
+        <p className="text-sm text-gray-600">
+          Include the current <code>appVersion</code> in the request body to show it with the
+          message in the Inbox. The same optional field is accepted when posting a reply to{" "}
+          <code>POST /api/v1/conversations/{"{conversationId}"}/messages</code>.
+          It accepts 1–40 characters after trimming.
         </p>
         <ApiRequestBlock
           method="POST"
