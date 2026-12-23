@@ -15,6 +15,7 @@ Authorization uses global roles, organization roles, and per-app roles. Server c
 | Move or unassign existing apps | Yes | No | No |
 | List all user accounts and manage admin VIP status | Yes | No | No |
 | View audit logs | Yes | No | No |
+| View Site Activity | All sections | App-scoped | App-scoped |
 | Access app resources | All apps | Organization or app access | Organization or app access |
 
 Global roles are stored in `user.role`. Global helpers live in `src/server/auth/permissions.ts`. Creating an app adds the creator as an app admin.
@@ -49,6 +50,8 @@ Membership is stored in `app_members` with a unique `(app_id, user_id)` pair. `s
 |--------------------------|:---------:|:----------:|
 | View app, installations, questions, answers, and conversations | Yes | Yes |
 | Export answers | Yes | Yes |
+| View Site Activity API call counts | Yes | Yes |
+| View Site Activity API errors | Yes | No |
 | Update app, rotate key, revoke installation | Yes | No |
 | Create/update/publish questions | Yes | No |
 | Reply/close/reopen conversations | Yes | No |
@@ -57,6 +60,8 @@ Membership is stored in `app_members` with a unique `(app_id, user_id)` pair. `s
 Global superadmins can manage every app. Organization owners, active organization admins, and active developers can view and manage every app in their organization, including newly added apps. Within that organization, developers cannot add or remove app members or change their permissions, including when they have an explicit app admin assignment. Other users get access through their per-app roles. Organization suspension blocks both inherited and assigned access in that organization. Global role restrictions still apply to creating apps and system-wide operations.
 
 `assertCanViewApp` requires app access. `assertCanManageApp` accepts effective app admin or developer access. `assertCanAssignAppMembers` requires effective app admin access. List queries filter to accessible apps using `getAccessibleAppIds` or `resolveAppIdFilter`. Read routes require a valid session plus the relevant app access checks, which may occur in services.
+
+Site Activity uses effective app permissions. Developers and app admins can see API counts and errors for the apps they manage. App viewers can see API counts for their accessible apps. Only global superadmins can see website activity, the active GUID list, and errors without an identified app.
 
 ## Membership and account safeguards
 

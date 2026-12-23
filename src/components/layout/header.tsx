@@ -26,6 +26,7 @@ const pageTitles: Record<string, string> = {
   "/answers": "Answers",
   "/team": "Team",
   "/audit-log": "Audit log",
+  "/site-activity": "Site Activity",
   "/settings": "Settings",
 };
 

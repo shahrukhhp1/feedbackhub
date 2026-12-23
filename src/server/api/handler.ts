@@ -8,6 +8,7 @@ import { jsonError, jsonOk } from "@/server/api/response";
 import { authenticateInstallation } from "@/server/auth/installation";
 import { ApiError as SessionApiError } from "@/server/errors";
 import { createRequestLogger } from "@/server/logging/logger";
+import { recordAppActivity, recordSiteActivityError } from "@/server/site-activity";
 import {
   checkInstallationRateLimit,
   checkIpRateLimit,
@@ -44,6 +45,7 @@ function logRequest(
   status: number,
   code: string | undefined,
   start: number,
+  failure?: { error?: unknown; detail?: string; auth?: AuthenticatedInstallationContext },
 ): void {
   createRequestLogger(requestId).info({
     method: request.method,
@@ -52,6 +54,26 @@ function logRequest(
     code,
     durationMs: Date.now() - start,
   });
+  if (status >= 400) {
+    recordSiteActivityError({
+      requestId,
+      endpoint: getActivityEndpoint(request),
+      appId: failure?.auth?.app.id,
+      userGuid: failure?.auth?.installation.userGuid,
+      status,
+      code,
+      detail: status >= 500 ? "An unexpected error occurred" : failure?.detail ?? code ?? "Request failed",
+      exception: failure?.error instanceof Error ? failure.error.name : undefined,
+    });
+  }
+}
+
+function getActivityEndpoint(request: NextRequest) {
+  const path = request.nextUrl.pathname.replace(
+    /^(\/api\/v1\/conversations)\/[^/]+(\/messages\/?)$/,
+    "$1/{conversationId}$2",
+  );
+  return `${request.method} ${path.replace(/\/$/, "")}`;
 }
 
 function withMobileCors(request: NextRequest, response: Response): Response {
@@ -79,7 +101,9 @@ export async function handlePublicRoute<T>(
     return withMobileCors(request, jsonOk(data, requestId));
   } catch (error) {
     const apiError = toApiError(error);
-    logRequest(request, requestId, apiError.status, apiError.code, start);
+    logRequest(request, requestId, apiError.status, apiError.code, start, {
+      error, detail: apiError.message,
+    });
     return withMobileCors(request, jsonError(apiError, requestId));
   }
 }
@@ -98,7 +122,9 @@ export async function handleAdminRequest<T>(
     return jsonOk(data, requestId);
   } catch (error) {
     const apiError = toApiError(error);
-    logRequest(request, requestId, apiError.status, apiError.code, start);
+    logRequest(request, requestId, apiError.status, apiError.code, start, {
+      error, detail: apiError.message,
+    });
     return jsonError(apiError, requestId);
   }
 }
@@ -118,12 +144,14 @@ export async function handleMobileRoute<T>(
     return withMobileCors(request, jsonError(ApiError.rateLimited(), requestId));
   }
 
+  let auth: AuthenticatedInstallationContext | undefined;
   try {
-    const auth = await authenticateInstallation(request);
+    auth = await authenticateInstallation(request);
+    recordAppActivity(auth.app.id, getActivityEndpoint(request), auth.installation.userGuid, auth.app.name);
 
     const installationRateLimit = checkInstallationRateLimit(auth.installation.id, endpoint);
     if (!installationRateLimit.allowed) {
-      logRequest(request, requestId, 429, "RATE_LIMITED", start);
+      logRequest(request, requestId, 429, "RATE_LIMITED", start, { auth });
       return withMobileCors(request, jsonError(ApiError.rateLimited(), requestId));
     }
 
@@ -132,7 +160,9 @@ export async function handleMobileRoute<T>(
     return withMobileCors(request, jsonOk(data, requestId));
   } catch (error) {
     const apiError = toApiError(error);
-    logRequest(request, requestId, apiError.status, apiError.code, start);
+    logRequest(request, requestId, apiError.status, apiError.code, start, {
+      error, detail: apiError.message, auth,
+    });
     return withMobileCors(request, jsonError(apiError, requestId));
   }
 }

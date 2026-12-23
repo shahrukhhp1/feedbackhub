@@ -4,6 +4,7 @@ import type React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Activity,
   Building2,
   ClipboardList,
   FileText,
@@ -40,6 +41,7 @@ const navItems: NavItem[] = [
   { href: "/answers", label: "Answers", icon: ClipboardList },
   { href: "/team", label: "Team", icon: Users },
   { href: "/audit-log", label: "Audit log", icon: ScrollText, superadminOnly: true },
+  { href: "/site-activity", label: "Site Activity", icon: Activity },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
@@ -69,6 +71,7 @@ function NavLinks({
           <Link
             key={item.href}
             href={item.href}
+            prefetch={item.href === "/settings" ? false : undefined}
             onClick={onNavigate}
             className={cn(
               "flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition-colors",

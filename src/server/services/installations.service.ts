@@ -7,6 +7,7 @@ import {
   type Installation,
 } from "@/server/repositories/installations";
 import { generateToken, hashToken, normalizeEmail, verifyClientKey } from "@/server/security/crypto";
+import { recordAppActivity } from "@/server/site-activity";
 import type { RegisterInstallationInput } from "@/server/validation/mobile";
 
 export type RegisterInstallationResult = {
@@ -44,6 +45,7 @@ export async function registerInstallation(
     timezone: input.timezone,
   });
 
+  recordAppActivity(app.id, "POST /api/v1/installations/register", installation.userGuid, app.name);
   return {
     installationId: installation.id,
     token,

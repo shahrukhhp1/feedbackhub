@@ -202,6 +202,8 @@ A superadmin can reset any team member's password via **Team** → user → **Re
 | `GET /api/health/live` | `200` `{ "status": "ok" }` |
 | `GET /api/health/ready` | `200` `{ "status": "ok", "checks": { "database": true } }` |
 
+Superadmins can open **Settings** to see the Node process's resident memory, JavaScript heap usage, and start time in UTC. The open connection count covers the configured PostgreSQL database and can include sessions from other processes. It is read on page load and manual refresh. The readiness indicator still uses the existing database connectivity check.
+
 `503` on ready indicates database connectivity failure — check `DATABASE_URL`, network, and PostgreSQL service status.
 
 ## Incident checklist

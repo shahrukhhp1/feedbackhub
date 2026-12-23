@@ -1,15 +1,21 @@
 import "server-only";
 
 import { headers } from "next/headers";
+import { cache } from "react";
 import { auth } from "@/server/auth";
 import { ApiError } from "@/server/errors";
 import type { Role } from "@/shared/constants";
+import { recordSiteActivity } from "@/server/site-activity";
 
-export async function getSession() {
-  return auth.api.getSession({
-    headers: await headers(),
-  });
-}
+export const getSession = cache(async () => {
+  const requestHeaders = await headers();
+  const session = await auth.api.getSession({ headers: requestHeaders });
+  const activityPath = requestHeaders.get("x-fh-count-activity");
+  if (session?.user?.id && !session.user.disabledAt && (activityPath === "1" || activityPath?.startsWith("/"))) {
+    recordSiteActivity("users", session.user.id, activityPath.startsWith("/") ? activityPath : undefined);
+  }
+  return session;
+});
 
 export async function requireSession() {
   const session = await getSession();

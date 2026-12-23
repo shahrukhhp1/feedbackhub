@@ -1,90 +1,53 @@
-"use client";
-
-import { useEffect, useState } from "react";
-import { adminApi } from "@/lib/admin-api";
-import type { HealthStatus } from "@/lib/admin-types";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { ErrorState, LoadingState } from "@/components/shared/page-states";
+import { getSession } from "@/server/auth/session";
+import { countOpenDatabaseConnections } from "@/server/db";
+import { SystemHealth } from "./system-health";
 
-function statusVariant(ok: boolean): "success" | "destructive" {
-  return ok ? "success" : "destructive";
+const startedAt = new Date(Date.now() - process.uptime() * 1000).toISOString();
+
+function formatMemory(bytes: number) {
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
 }
 
-export default function SettingsPage() {
-  const [live, setLive] = useState<HealthStatus | null>(null);
-  const [ready, setReady] = useState<HealthStatus | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    void load();
-  }, []);
-
-  async function load() {
-    setLoading(true);
-    setError(null);
-    try {
-      const [liveStatus, readyStatus] = await Promise.all([
-        adminApi.getHealthLive(),
-        adminApi.getHealthReady(),
-      ]);
-      setLive(liveStatus);
-      setReady(readyStatus);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load system status");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  if (loading) return <LoadingState rows={3} />;
-  if (error) return <ErrorState message={error} onRetry={() => void load()} />;
-
-  const dbOk = ready?.checks?.database === true;
+export default async function SettingsPage() {
+  const session = await getSession();
+  const canViewRuntime = session?.user.role === "superadmin" && !session.user.disabledAt && !session.user.mustChangePassword;
+  const connections = canViewRuntime ? await countOpenDatabaseConnections().catch(() => null) : null;
+  const memory = canViewRuntime ? process.memoryUsage() : null;
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-gray-500">System health and deployment information.</p>
-        <Button variant="outline" size="sm" onClick={() => void load()}>
-          Refresh
-        </Button>
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <SystemHealth />
+      {memory && (
         <Card>
           <CardHeader>
-            <CardTitle>Application</CardTitle>
+            <CardTitle>Application runtime</CardTitle>
           </CardHeader>
           <CardContent>
-            <Badge variant={statusVariant(live?.status === "ok")}>
-              {live?.status ?? "unknown"}
-            </Badge>
+            <dl className="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+              <div>
+                <dt className="text-gray-500">Process memory (RSS)</dt>
+                <dd className="font-medium">{formatMemory(memory.rss)}</dd>
+              </div>
+              <div>
+                <dt className="text-gray-500">JavaScript heap used</dt>
+                <dd className="font-medium">{formatMemory(memory.heapUsed)} of {formatMemory(memory.heapTotal)}</dd>
+              </div>
+              <div>
+                <dt className="text-gray-500">Application started (UTC)</dt>
+                <dd className="font-medium">
+                  <time dateTime={startedAt}>{startedAt.slice(0, 19).replace("T", " ")}</time>
+                </dd>
+              </div>
+              <div>
+                <dt className="text-gray-500">Open database connections</dt>
+                <dd className="font-medium">{connections ?? "Unavailable"}</dd>
+                <dd className="text-xs text-gray-500">All sessions connected to this database.</dd>
+              </div>
+            </dl>
           </CardContent>
         </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Readiness</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <Badge variant={statusVariant(ready?.status === "ok")}>
-              {ready?.status ?? "unknown"}
-            </Badge>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Database</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <Badge variant={statusVariant(dbOk)}>{dbOk ? "ok" : "error"}</Badge>
-          </CardContent>
-        </Card>
-      </div>
+      )}
     </div>
   );
 }

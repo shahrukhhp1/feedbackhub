@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { getEnv } from "@/server/env";
@@ -28,6 +29,15 @@ export async function checkDatabaseConnection(): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+export async function countOpenDatabaseConnections(): Promise<number | null> {
+  const [row] = await getDb().execute<{ count: number }>(sql`
+    SELECT numbackends AS count
+    FROM pg_catalog.pg_stat_database
+    WHERE datname = current_database()
+  `);
+  return row?.count ?? null;
 }
 
 export async function closeDb(): Promise<void> {

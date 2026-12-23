@@ -35,7 +35,7 @@ export class AdminApiError extends Error {
   }
 }
 
-async function adminFetch<T>(path: string, options?: RequestInit): Promise<T> {
+async function adminFetch<T>(path: string, options?: RequestInit, acceptedStatus?: number): Promise<T> {
   const res = await fetch(path, {
     ...options,
     headers: {
@@ -47,7 +47,7 @@ async function adminFetch<T>(path: string, options?: RequestInit): Promise<T> {
     throw new AdminApiError("INTERNAL_ERROR", SERVICE_ERROR_MESSAGE);
   });
 
-  if (!res.ok) {
+  if (!res.ok && res.status !== acceptedStatus) {
     const body = (await res.json().catch(() => null)) as ApiErrorResponse | null;
     throw new AdminApiError(
       body?.error?.code ?? "INTERNAL_ERROR",
@@ -338,7 +338,7 @@ export const adminApi = {
     limit?: number;
   }) => adminFetch<PaginatedResult<AuditLogEntry>>(`/api/admin/audit-logs${qs(params ?? {})}`),
 
-  getHealthReady: () => adminFetch<HealthStatus>("/api/health/ready"),
+  getHealthReady: () => adminFetch<HealthStatus>("/api/health/ready", undefined, 503),
 
   getHealthLive: () => adminFetch<HealthStatus>("/api/health/live"),
 
